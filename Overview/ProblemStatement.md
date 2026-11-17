@@ -2,9 +2,16 @@
 
 **2v1 Air Combat with Bidirectional Lethality**
 
-**Author:** Ethan Stroup · **Started:** 2026-09-09 · **Status:** v0.7, draft for revision
+**Author:** Ethan Stroup · **Started:** 2026-09-09 · **Status:** v0.8, draft for revision
 **Deliverable:** AE 8900 final report + presentation, end of Fall 2026 semester (~14 weeks from this date)
 
+> **v0.8 change (2026-11-10).** **§8 item 1 is closed: the team ordering is decided.** The
+> Layer 2 formulation (`Overview/Layer2/Layer2_Formulation_2026-11-16.md`) shows that every admissible team ordering is a linear
+> extension of one dominance order on six outcomes, and that only two of the five agree with the
+> 1v1 ordering once one attacker is lost. **Both are carried, co-equal:** $L_2$, in which a
+> one-for-one trade is not optimal but counts as a win (the attritable-CCA reading), and $L_5$, in
+> which a draw beats a trade. §5.4 and §8 item 1 are updated. Nothing else changed.
+>
 > **v0.7 change (2026-10-15).** **Layer 1 is closed** (`Overview/Layer1/Layer1_CloseOut_2026-10-15.md`).
 > - **M4** passed as the gate for the single-target solve.
 > - **M5**'s reach-avoid partition was rerun on a pole condition at $R=0$, and that rerun is of record.
@@ -475,7 +482,7 @@ $|\Delta| > 2\beta$ deny the bandit enough time between threats that the second 
 always reach $T_{A_2\to B}$ first? That is a reach-avoid statement on the six-state system, and it
 is still a strong candidate for an analytic result.
 
-### 5.4 Outcome partition **[OPEN]**
+### 5.4 Outcome partition **[team ordering DECIDED 2026-11-10]**
 
 Five raw outcomes exist — bandit killed with both attackers alive; bandit killed with one
 attacker lost; both sides lost; bandit survives with one or both attackers lost; draw — and
@@ -494,7 +501,22 @@ whether to trade itself — so it constrains the bandit's endgame behaviour, and
 each attacker's. It does **not** answer the team question above, which is different in kind: the
 team may rationally value $A_1$'s life differently from how $A_1$ values it, and a max-min team
 objective can prefer outcomes no individual would choose. Treat the 1v1 assumption as an input
-to the team-objective decision, not as the decision. **Still open.**
+to the team-objective decision, not as the decision. *(Closed 2026-11-10, below.)*
+
+**Team ordering (decided 2026-11-10; derivation in `Overview/Layer2/Layer2_Formulation_2026-11-16.md` §5).** Write an outcome as
+$(n,b)$, the number of attackers alive and whether the bandit is alive. Every reasonable team
+ordering prefers more attackers alive and a dead bandit, so a team objective is a linear extension
+of that dominance order; there are five. After one attacker is lost, only two of them agree with
+the 1v1 ordering above, and both are carried:
+
+- **$L_2$:** clean kill ≻ trade one-for-one ≻ draw ≻ bandit takes one ≻ total trade ≻ bandit takes
+  both. A trade is not optimal, but it is a win. This is the attritable-CCA reading.
+- **$L_5$:** clean kill ≻ draw ≻ trade one-for-one ≻ bandit takes one ≻ total trade ≻ bandit takes
+  both. Survival first, the 1v1 principle applied to every attacker.
+
+The team objective is the guaranteed outcome (max-min) under each ordering. The two partitions
+differ only on the label trade-against-draw, inside the set where the team can guarantee one of
+them but not a clean kill.
 
 The third question has a convenient answer: **treat the post-loss engagement as the Layer 0
 game.** That makes the layer stack a genuine recursion rather than a sequence of unrelated
@@ -635,7 +657,9 @@ Layer 3 needs one of these fixed before it needs a better optimizer.
 
 ## 8. Decisions still open
 
-1. **§5.4 — team objective and outcome ordering.** Blocks Layer 2. *(2026-09-14: partially
+1. ~~**§5.4 — team objective and outcome ordering.**~~ **CLOSED 2026-11-10: both $L_2$ (trade
+   counts as a win) and $L_5$ (draw beats trade) are carried** (§5.4; `Overview/Layer2/Layer2_Formulation_2026-11-16.md` §5).
+   *Before:* blocked Layer 2. *(2026-09-14: partially
    informed, not closed. The 1v1 doomed-player ordering is now decided — win alone ≻ draw ≻
    mutual kill ≻ die alone, §7 — which fixes each individual aircraft's endgame preference. The
    team's valuation of losing $A_1$ is a separate decision and remains open; see §5.4.)*
