@@ -27,4 +27,6 @@ PY
 conda list | grep -E "^(numba|numba-cuda|cuda-version|cuda-nvcc|cuda-nvrtc|numpy) " || true
 cd "$SLURM_SUBMIT_DIR" && source ./common.sh
 export AE8900_STAGE4_RESULTS=$WORK/tests_cpu_$SLURM_JOB_ID
-python $REPO/layer2/stage4/tests/run_tests.py
+# A failing unit test (U3.3 is a recorded, accepted FAIL) must not fail this job: check_gpu.sbatch
+# waits on it with afterok, which only means the environment was built.
+python $REPO/layer2/stage4/tests/run_tests.py || echo "unit tests: at least one FAIL, see $AE8900_STAGE4_RESULTS/RESULTS.md (the environment is built)"
