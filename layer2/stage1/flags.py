@@ -16,6 +16,12 @@ FALSE, so it can never certify anything; `off_grid` reports where it happened.
 
     win_i(T)  = { V_RA1(pi_i(x), T) < -delta }   A_i kills the bandit and survives, within T
     safe_i(T) = { V_RA2(pi_i(x), T) >  delta }   A_i is not killed, within T
+
+and, for the bandit rows B1-B3,
+
+    kill_i(T) = { V_RA2(pi_i(x), T) < -delta }       the bandit kills A_i and survives, within T
+    tube_i(T) = { V_co[h](pi_i(x), T) > delta }      h stays above delta on [0, T], any controls:
+                h = l_1 (B1), V_RA1(., T_c) (B2), -V_RA2(., T_c) (B3)
 """
 
 import numpy as np
@@ -54,6 +60,25 @@ def safe_flag(pf, y, T, delta):
     """safe(T) at pair states y."""
     flag = sign_class(F.v_ra2(pf, y, T), delta)
     flag[F.far_field(y, T, delta)] = TRUE
+    return flag
+
+
+def kill_flag(pf, y, T, delta):
+    """kill(T) = {V_RA2(y, T) < -delta}: the bandit kills this attacker and survives, within T."""
+    flag = sign_class(-F.v_ra2(pf, y, T), delta)
+    flag[F.far_field(y, T, delta)] = FALSE
+    return flag
+
+
+def tube_flag(tb, y, T, delta):
+    """
+    tube(T) = {V_co[h](y, T) > delta}: along every play of this pair on [0, T], under any turn
+    controls, h stays above delta.  h is l_1 (B1: no shot), V_RA1(., T_c) (B2: the bandit is
+    safe from this attacker in the continuation) or -V_RA2(., T_c) (B3: the bandit kills it in
+    the continuation).  The far-field rule of fields.TUBES decides it beyond the grid.
+    """
+    flag = sign_class(F.lookup(tb, tb.field(T), y), delta)
+    flag[F.far_field(y, T + getattr(tb, 'far_extra', 0.0), delta)] = getattr(tb, 'far_value', TRUE)
     return flag
 
 

@@ -27,6 +27,8 @@ are alive.  Value laws read the snapshot nearest to the remaining horizon (sim_m
     bandit kill A_i    B minimizes V_RA2(y_i):     sigma_B = -sign dV_RA1/dphi_1 (S y_i)
 """
 
+from collections import OrderedDict
+
 import numpy as np
 
 import fields as F
@@ -34,29 +36,38 @@ import pole                          # layer1/M5: pole stepper (imports jax via 
 
 SIM = F.SIM
 R_EXIT = 12.0
-ATT_KILL, ATT_SAFE, ATT_HEUR = 0, 1, 2
+ATT_KILL, ATT_SAFE, ATT_HEUR, ATT_ZERO, ATT_RAND = 0, 1, 2, 3, 4
 
 
 class Gradients:
-    """Angular partials of every V_RA1 snapshot of a PairField (sim_m5.SnapshotStack's rule)."""
+    """
+    Angular partials of the V_RA1 snapshots of a PairField (sim_m5.SnapshotStack's rule), computed
+    on first use and kept in a least-recently-used cache the size of the field's own.
+    """
 
     def __init__(self, pf):
         self.pf = pf
         self.taus = pf.horizons
-        self.d1, self.d2 = [], []
-        for T in self.taus:
-            a, b = SIM.angular_partials(pf.field(T), pf.geom.dphi)
-            self.d1.append(a)
-            self.d2.append(b)
+        self.cache = OrderedDict()
+        self.cache_max = max(6, pf.cache_max // 2)
 
     def k(self, r):
         return int(np.argmin(np.abs(self.taus - max(r, 0.0))))
 
+    def partials(self, k):
+        if k in self.cache:
+            self.cache.move_to_end(k)
+        else:
+            self.cache[k] = SIM.angular_partials(self.pf.field(self.taus[k]), self.pf.geom.dphi)
+            if len(self.cache) > self.cache_max:
+                self.cache.popitem(last=False)
+        return self.cache[k]
+
     def dphi1(self, y, r):
-        return SIM.interp(self.pf.geom, self.d1[self.k(r)], y)
+        return SIM.interp(self.pf.geom, self.partials(self.k(r))[0], y)
 
     def dphi2(self, y, r):
-        return SIM.interp(self.pf.geom, self.d2[self.k(r)], y)
+        return SIM.interp(self.pf.geom, self.partials(self.k(r))[1], y)
 
     def value(self, y, r):
         return SIM.interp(self.pf.geom, self.pf.field(self.taus[self.k(r)]), y)
@@ -86,8 +97,17 @@ def bandit_kill(gr, y, r):
     return SIM.finite_or_zero(SIM.sign_min(g), g)
 
 
-def attacker_sigma(gr, y, t, role, horizon):
-    """Per-trajectory attacker law: role ATT_KILL / ATT_SAFE / ATT_HEUR, each with its own horizon."""
+def random_sign(ids, k, t, period=0.25):
+    """A fixed +-1 sequence per trajectory and attacker, redrawn every `period` (a hash, no state)."""
+    b = np.floor(t / period)
+    return np.where(np.sin(12.9898 * ids + 78.233 * b + 37.719 * k + 0.5) > 0, 1.0, -1.0)
+
+
+def attacker_sigma(gr, y, t, role, horizon, ids=None, k=0):
+    """
+    Per-trajectory attacker law: ATT_KILL / ATT_SAFE (value laws, each at its own horizon),
+    ATT_HEUR (pursuit), ATT_ZERO (straight), ATT_RAND (random bang-bang, needs ids).
+    """
     out = np.zeros(len(y))
     for code, law in ((ATT_KILL, att_kill), (ATT_SAFE, att_safe)):
         for T in np.unique(horizon[role == code]):
@@ -95,6 +115,9 @@ def attacker_sigma(gr, y, t, role, horizon):
             out[m] = law(gr, y[m], T - t)
     m = role == ATT_HEUR
     out[m] = -np.sign(y[m, 1])
+    m = role == ATT_RAND
+    if m.any():
+        out[m] = random_sign(ids[m], k, t)
     return out
 
 
@@ -113,6 +136,58 @@ def bandit_commit(kind, i, T):
     def b(gr, y1, y2, a1, a2, t, ids):
         use1 = a1 if i == 1 else ~a2
         return _pick(use1, law(gr, y1, T - t), law(gr, y2, T - t))
+    return b
+
+
+def bandit_commit_each(i_att, T_att, kind='kill'):
+    """
+    Per trajectory: fly the pair-i law ('kill' or 'avoid') at horizon T_att[id], i_att[id] in {0, 1}.
+    If that attacker is dead, the same law on the survivor.  The commitment strategy of row B1.
+    """
+    law = bandit_avoid if kind == 'avoid' else bandit_kill
+
+    def b(gr, y1, y2, a1, a2, t, ids):
+        out = np.empty(len(y1))
+        i, T = i_att[ids], T_att[ids]
+        use1 = np.where(i == 0, a1, ~a2)
+        for Tv in np.unique(T):
+            m = T == Tv
+            out[m] = _pick(use1[m], law(gr, y1[m], Tv - t), law(gr, y2[m], Tv - t))
+        return out
+    return b
+
+
+def bandit_commit_then(i_att, T_att, after, Tc, n_traj):
+    """
+    The commitment strategy of rows B2 and B3, per trajectory.  Until an attacker dies: fly the
+    kill law on A_i (i_att[id] in {0, 1}) at horizon T_att[id].  From the first death (seen at the
+    first step after it, within one dt of t_e): fly `after` on the survivor with the continuation's
+    remaining horizon t_dead + T_c - t:
+        'avoid'  B maximizes V_RA1 on the survivor: not killed (B2, outcome e or f)
+        'kill'   B minimizes V_RA2 on the survivor: kills it alone (B3, outcome f)
+    """
+    t_dead = np.full(n_traj, np.inf)
+    cont = bandit_avoid if after == 'avoid' else bandit_kill
+
+    def b(gr, y1, y2, a1, a2, t, ids):
+        out = np.empty(len(y1))
+        both = a1 & a2
+        fresh = ~both & ~np.isfinite(t_dead[ids])
+        t_dead[ids[fresh]] = t
+        i, T = i_att[ids], T_att[ids]
+        use1 = np.where(i == 0, a1, ~a2)
+        for Tv in np.unique(T[both]):
+            m = both & (T == Tv)
+            out[m] = _pick(use1[m], bandit_kill(gr, y1[m], Tv - t), bandit_kill(gr, y2[m], Tv - t))
+        m = np.nonzero(~both)[0]
+        if m.size:
+            r = np.maximum(t_dead[ids[m]] + Tc - t, 0.0)
+            kk = np.abs(gr.taus[None, :] - r[:, None]).argmin(1)     # Gradients.k, vectorized
+            for k in np.unique(kk):
+                q = m[kk == k]
+                rv = float(gr.taus[k])
+                out[q] = _pick(a1[q], cont(gr, y1[q], rv), cont(gr, y2[q], rv))
+        return out
     return b
 
 
@@ -250,7 +325,7 @@ def rollout(gr, x0, role, horizon, bandit, tau, Tc, dt=2e-3):
         a1, a2 = alive[0][ids], alive[1][ids]
         ya = [y[0][ids], y[1][ids]]
         sB = bandit(gr, ya[0], ya[1], a1, a2, t, ids)
-        s = [attacker_sigma(gr, ya[k], t, role[ids, k], horizon[ids, k]) for k in (0, 1)]
+        s = [attacker_sigma(gr, ya[k], t, role[ids, k], horizon[ids, k], ids, k) for k in (0, 1)]
         yn = [ya[k].copy() for k in (0, 1)]
         for k, live in ((0, a1), (1, a2)):
             if live.any():

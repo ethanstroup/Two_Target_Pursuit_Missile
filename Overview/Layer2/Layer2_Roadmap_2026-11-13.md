@@ -1,10 +1,10 @@
 # Layer 2 — Roadmap: stages, timeline, expected results
 
-**AE 8900 · 2026-11-13, revised 2026-11-16 · Ethan Stroup**
+**AE 8900 · 2026-11-13, revised 2026-11-16, 2026-11-19 and 2026-11-27 · Ethan Stroup**
 **Purpose:** a plain-language map of how Layer 2 (the 2v1 game) gets solved, in what order, and what each stage should produce.
-**Parents:** `Overview/Layer2/Layer2_Formulation_2026-11-16.md` (v0.3.1), `Overview/Layer2/Layer2_StateReduction_2026-11-05.md`, `Layer2_ProofCheck_PairwiseBounds_2026-11-16.md` (project note, not in the repo), `Layer2_FablePromptPack_2026-11-11.md` (project note, not in the repo).
+**Parents:** `Overview/Layer2/Layer2_Formulation_2026-11-17.md` (v0.4), `Overview/Layer2/Layer2_StateReduction_2026-11-05.md`, `Layer2_ProofCheck_PairwiseBounds_2026-11-16.md` (project note, not in the repo), `Layer2_FablePromptPack_2026-11-11.md` (project note, not in the repo).
 **Dates are proposed.** Adjust them to the report deadline.
-**Revised 2026-11-16:** Stage 0 closed; reporting convention decided; Stage 1's rule table and prerequisites updated after the referee check of the pairwise bounds. Later the same day: Stage 1 team rows built and checked (`Overview/Layer2/Layer2_Stage1_2026-11-16.md`); prerequisites and the Stage 2 doctrine-region item updated to match.
+**Revised 2026-11-16:** Stage 0 closed; reporting convention decided; Stage 1's rule table and prerequisites updated after the referee check of the pairwise bounds. Later the same day: Stage 1 team rows built and checked (`Overview/Layer2/Layer2_Stage1_2026-11-16.md`); prerequisites and the Stage 2 doctrine-region item updated to match. **2026-11-19:** horizon-12 field and $\mathcal{l}_1$ tube run on PACE; T4 proved at $\tau=6$; bandit row B1 built and checked; Stage 1 statuses updated (`Overview/Layer2/Layer2_Stage1_2026-11-16.md`). Later the same day: B2 and B3 decided, coded and computed; Stage 1's gate met on the coarse grid; every solve except the 6D ones moves off PACE to Ethan's machines. **2026-11-27:** fine-grid pass done (team rows on $201\times204$); Stage 1 closed.
 
 ---
 
@@ -29,7 +29,7 @@ Two attackers $A_1$, $A_2$ fight one bandit $B$. The 6D state is two copies of t
 | Stage | What | Dates (proposed) | Where it runs | Gate to the next stage |
 |---|---|---|---|---|
 | 0 | Fix the formulation (Fable prompts 1b–7) | Nov 13–16 | Fable sessions | **done:** Formulation v0.3.1 |
-| 1 | Bounds from 3D Layer 1 results | Nov 16–21 | laptop, plus small PACE jobs | bound rules coded and spot-checked by simulation: **team rows done Nov 16**; bandit rows wait for the tubes |
+| 1 | Bounds from 3D Layer 1 results | Nov 16–27 | laptop and lab computer (PACE is for 6D only, decided Nov 19) | **done Nov 27:** bound rules coded and spot-checked by simulation, met on the coarse grid Nov 19 (team rows T1–T6, bandit rows B1–B3, 0 failures in 23,656 certified runs); team rows repeated on $201\times204$ Nov 27 (0 failures in 18,000 more; shares agree with the coarse grid to 0.08 points at equal $\delta$) |
 | 2 | Measure the gap | Nov 21–25 | laptop | gap table and gap location |
 | 3 | 3D slices and analytic results | Nov 24–Dec 1 | laptop | slice figures; $2\beta$ result attempted |
 | 4 | 6D solves on PACE | Nov 30–Dec 7 | PACE | coarse solve agrees with the bounds |
@@ -63,7 +63,7 @@ Stages 2 and 3 overlap on purpose: slices can start as soon as Stage 1's lookups
 - No new Layer 1 solve for $K_1$.
 - Still unverified: equal upper and lower values; where cooperation starts (BanditBounds §3); thinness of the zero band in 6D.
 
-## 4. Stage 1 — Bounds from 3D Layer 1 results (Nov 17–21)
+## 4. Stage 1 — Bounds from 3D Layer 1 results (Nov 17–27) — done
 
 **Idea.** Test the simplest team: each attacker flies its own Layer 1 autopilot and ignores its teammate. Whatever that team can guarantee, the real team can too. Each autopilot's Layer 1 guarantee still holds with a second attacker present, because pair $i$'s trajectory depends only on $\sigma_i$ and $\sigma_B$. No 6D grid is needed: a 6D state is two 3D states, so each test is two lookups.
 
@@ -74,17 +74,17 @@ Stages 2 and 3 overlap on purpose: slices can start as soon as Stage 1's lookups
 | Item | Needed for | Status | Where |
 |---|---|---|---|
 | $V_{RA_1}$ at horizon 6, and its mirror | team rules T1, T2, T3, T5, T6 at $\tau=6$ | have it (M5 pole run) | — |
-| **$V_{RA_1}$ at horizon 12**, with its sign sets compared to horizon 6 | team rule T4 ($\{a,b,c,e\}$, $\{a,b,c,d,e\}$) and the outer bound on f | job ready (`layer2/stage1/pace/ra_T12_101x102.sbatch`, and `_201x204`), not submitted. Meanwhile the horizon-10 field proves T4 for $\tau\le4$; from 6 to 10 no node of $\Omega$ changes certified sign | PACE |
+| **$V_{RA_1}$ at horizon 12**, with its sign sets compared to horizon 6 | team rule T4 ($\{a,b,c,e\}$, $\{a,b,c,d,e\}$) and the outer bound on f | **done:** coarse run 2026-11-16 (48 min on PACE); T4 read at horizon 12; from 6 to 12 no node of $\Omega$ changes certified sign. **Fine:** the $201\times204$ pole run from the lab computer, read by Stage 1 2026-11-27; there too no node of $\Omega$ changes certified sign from 6 to 12 | PACE (coarse), lab computer (fine) |
 | $V_{RA_1}$ snapshots at intermediate horizons | bandit rules, and any team rule at $\tau\ne6$ | **have them:** every $0.25$ from $0$ to $10$ (`VRAsnap_101x102_T10_pole.npz`); the horizon-12 run saves them too | — |
-| Cooperative tube $V_{co}[\mathcal{l}_1](\cdot,\tau_1)$ | bandit rule B1 | solver written and tested at $26\times26$ (`layer2/stage1/pace/solve_tube.py`); job ready to horizon 12, not submitted | PACE |
-| Cooperative tubes $V_{co}[V_{RA_1}(\cdot,6)]$ and $V_{co}[-V_{RA_2}(\cdot,6)]$ | bandit rules B2, B3 | not started; decide whether to run (Formulation §9 item 7) | PACE |
-| Grid extended past $R=12$ | states with either range beyond 12 | not started; label those states unknown meanwhile | PACE |
+| Cooperative tube $V_{co}[\mathcal{l}_1](\cdot,\tau_1)$ | bandit rule B1 | **done:** coarse grid to horizon 12 (2026-11-16, 48 min on PACE); B1 coded in `layer2/stage1/certify.py`. Not run on the fine grid | PACE |
+| Cooperative tubes $V_{co}[V_{RA_1}(\cdot,6)]$ and $V_{co}[-V_{RA_2}(\cdot,6)]$ | bandit rules B2, B3 | **done 2026-11-19** on the coarse grid to horizon 6, about 93 min each on the laptop (Formulation §9 item 7). B2 certifies OUT on 3.20 % of sampled states, B3 on 4 in $10^5$ | laptop |
+| Grid extended past $R=12$ | states with either range beyond 12 | not started; label those states unknown meanwhile | laptop |
 
 **Steps.**
 1. Wrap the 3D fields as interpolators, periodic in angle, with the pole mirror rows.
 2. Split a 6D state into $y_1=\pi_1(x)$ and $y_2=\pi_2(x)$.
 3. Sign lookups with a tolerance $\delta$, by the Nov 16 convention: $\text{win}_i(T)=\{V_{RA_1}(y_i,T)<-\delta\}$, $\text{safe}_i(T)=\{V_{RA_2}(y_i,T)>\delta\}$. A value within $\delta$ of zero makes that flag unknown.
-4. Team rules (certified in). Rows T1–T6 of Formulation v0.3.1 §7, with the field horizon each needs. With the delivered field, $T=6$ and $\tau=6$.
+4. Team rules (certified in). Rows T1–T6 of Formulation v0.4 §7, with the field horizon each needs (Stage 1 record §3). The table below is written for $\tau=T_c=6$.
 
 | Set | Certified if | Field horizon | Status at $\tau=6$ |
 |---|---|---|---|
@@ -92,9 +92,9 @@ Stages 2 and 3 overlap on purpose: slices can start as soon as Stage 1's lookups
 | $\{a,b\}$ | $\text{win}_1(6)$ or $\text{win}_2(6)$ | $T\le\tau$ and $T\le T_c$ | ready |
 | $\{a,c\}$ | $\text{safe}_1(6)$ and $\text{safe}_2(6)$ | $T\ge\tau$ | ready |
 | $\{a,b,c\}$ | the $\{a,b\}$ rule or the $\{a,c\}$ rule | as those two | ready |
-| $\{a,b,c,e\}$, $\{a,b,c,d,e\}$ | $\text{safe}_1(12)$ or $\text{safe}_2(12)$ | $T\ge\tau+T_c=12$ | **waits for the horizon-12 field.** Using $\text{safe}_i(6)$ is valid only if the sign sets at 6 and 12 agree. Proved now for $\tau\le4$ from the horizon-10 field; read at 10 for $\tau=6$ it is labeled provisional |
+| $\{a,b,c,e\}$, $\{a,b,c,d,e\}$ | $\text{safe}_1(12)$ or $\text{safe}_2(12)$ | $T\ge\tau+T_c=12$ | **ready** (2026-11-19): read at horizon 12 |
 
-5. Bandit rules (certified out), rows B1–B3 of Formulation v0.3.1 §7, once the tubes and snapshots exist. Each excludes the team's set in the response sense; excluding the strategy-pattern set also needs equal 6D values.
+5. Bandit rules (certified out), rows B1–B3 of Formulation v0.4 §7, once the tubes and snapshots exist. Each excludes the team's set in the response sense; excluding the strategy-pattern set also needs equal 6D values. **All three done 2026-11-19:** B1 OUT for $\{a\}$ and $\{a,c\}$ on 3.48 %; B2 OUT for $\{a,b,c\}$ and its subsets on 3.20 %; B3 essentially empty.
 6. Optional time-indexed team bound (StateReduction §4.3(d)): $A_j$ only has to survive until $A_i$ shoots. Not yet checked.
 
 **Expected results.**
@@ -116,7 +116,7 @@ Stages 2 and 3 overlap on purpose: slices can start as soon as Stage 1's lookups
 4. Sanity checks: the $R_2$-large limit matches Layer 1, results are unchanged under the attacker swap and reflection, a tolerance sweep in $\delta$, and spot simulations.
 
 **Expected results.**
-- **Table:** % in, % out, % gap and % tie-or-graze for each of the six sets. The gap column is an upper bound until the bandit-side bounds are complete.
+- **Table:** % in, % out, % gap and % tie-or-graze for each of the six sets. The gap column is an upper bound: it holds every state no pairwise bound decides, including states a non-pairwise bound could.
 - **Location of the gap:** histograms by range, by $\Delta$, and by opposite demand.
 - **A test of where cooperation starts** (StateReduction §4.5): gap states should cluster near the seed set, where the two pairs pull the bandit in opposite directions with little slack. Gap states elsewhere mean weak outer bounds or a bug. The seed criterion itself is not yet checked.
 - ~~**Inner bound on the doctrine region**~~: not available from the pairwise bounds. A T1 certificate for $\{a,b\}$ and a T2 certificate for $\{a,c\}$ always make T5 fire, so the state is certified in $\{a\}$, and "certified in $\{a,b\}$ and $\{a,c\}$ but not $\{a\}$" is empty by construction (`Overview/Layer2/Layer2_Stage1_2026-11-16.md` §1). The doctrine region lies entirely in the gap and is first measured in Stage 4.
@@ -170,7 +170,7 @@ Stages 2 and 3 overlap on purpose: slices can start as soon as Stage 1's lookups
 - The cooperation region and the doctrine region measured on a grid.
 - The $L_2$ and $L_5$ partitions of the state space.
 
-**Before running.** Choose a solver: hj_reachability is single-GPU, so a NumPy or Numba stencil on a CPU node is the simpler first path. Formulation §3, §5, §6.1, §6.3 and §8 still carry v0.2 text with flags and need a v0.4 clean-up before any 6D code.
+**Before running.** Choose a solver: hj_reachability is single-GPU, so a NumPy or Numba stencil on a CPU node is the simpler first path. Formulation §3, §5, §6.1, §6.3 and §8 were cleaned up in v0.4 (2026-11-17).
 
 ## 8. Stage 5 — Write-up (Dec 7 onward)
 
@@ -204,9 +204,9 @@ Leave internal sanity checks out of the paper, as with Layer 1.
 | Risk | Effect | Mitigation |
 |---|---|---|
 | Large gap | Stage 1 alone says little | the gap size is itself a result; Stage 4 targeted solve |
-| Weak bandit-side bounds | the gap is overestimated | the two extra cooperative tubes; horizon-limited bounds |
-| Zero-band noise (ties, grazing) | wrong signs on grids | tie-or-graze class; tolerance sweep in $\delta$ |
-| Sign sets still moving between horizon 6 and 12 | T4 needs the longer field, not the delivered one | the horizon-12 run settles it |
+| Weak bandit-side bounds | the gap is overestimated | all three tubes computed (Nov 19): the avoid sets are decided to 0.6 %; the reach sets' 82 % gap is structural (Stage 1 record §5) |
+| Zero-band noise (ties, grazing) | wrong signs on grids | tie-or-graze class; tolerance sweep in $\delta$; two grids (Nov 27): the band halves with the cell, and at equal $\delta$ the shares agree to 0.08 points |
+| Sign sets still moving between horizon 6 and 12 | T4 needs the longer field, not the delivered one | settled on the coarse grid 2026-11-17: no certified sign change; T4 reads the horizon-12 field |
 | Longer horizon needed | bigger grids and more time | convergence check in $\tau$ |
 | Continuation states off the Layer 1 grid | no field to look up | label unknown; extend the grid past $R=12$; analytic long-range draw |
 | Coarse 6D resolution | features lost near the boresight | treat as a cross-check only; two resolutions |

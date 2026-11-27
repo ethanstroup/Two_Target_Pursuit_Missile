@@ -20,6 +20,7 @@ import numpy as np
 import certify as C
 import fields as F
 import flags as G
+import sample as S
 
 
 def real_rows(pf):
@@ -112,16 +113,84 @@ def far_R2_states(y1, tau, Tc, delta, rng):
     return G.join_state(y1, y2)
 
 
-def far_R2_limit(pf, y1, tau, Tc, delta, t4_horizon=None):
+def far_R2_limit(pf, y1, tau, Tc, delta, t4_horizon=None, tube=None, tubes=None):
     """
-    Layer 1 labels at pi_1 that each 6D set must reduce to when pair 2 is out of play
-    (Formulation section 8 item 1, read by strict sign).  Without a stored T4 horizon the
-    {a,b,c,e} limit is the one nesting gives.
+    Layer 1 labels at pi_1 that each 6D set must reduce to when pair 2 is out of play: the far
+    field for every horizon a row reads.  Without a stored T4 horizon the {a,b,c,e} limit is the
+    one nesting gives.  Bandit rows with pair 2 far away: B1 and B2 reduce to kill_1 at their
+    longest commitment horizon (pair 2's tube is TRUE by the far-field rule, and kill grows with
+    tau_1); B3 is FALSE (pair 2 is far, so the bandit cannot also take A_2 within T_c).
+    The bandit cannot commit to A_2, which it cannot reach within tau.
     """
+    if tubes is None:
+        tubes = {} if tube is None else {'B1': tube}
     h = C.row_horizons(tau, Tc, t4_horizon)
     w = lambda T: G.win_flag(pf, y1, T, delta)
     s = lambda T: G.safe_flag(pf, y1, T, delta)
     t4 = np.full(len(y1), G.TRUE if pf.has(h['T4_safe']) else G.FALSE, np.int8)
     raw = {'a': w(h['T5_win']), 'ab': w(h['T1_win']), 'ac': s(h['T2_safe']),
            'abc': G.OR(w(h['T3_win']), s(h['T3_safe'])), 'abce': t4, 'abcde': t4}
+    in_k = C.close_upward(raw)
+    if not tubes:
+        return in_k
+    rows_out = {}
+    for row, tb in tubes.items():
+        if row == 'B3':
+            rows_out[row] = np.full(len(y1), G.FALSE, np.int8)
+        else:
+            T1 = max(C.bandit_horizons(pf, tb, tau, row, Tc))
+            rows_out[row] = G.kill_flag(pf, y1, T1, delta)
+    out_k = C.out_sets(rows_out)
+    return {U: C.combine(in_k[U], out_k[U]) for U in C.SETS}
+
+
+# ---------------------------------------------------------------------------
+# Formulation v0.4 section 8 item 1: the on-grid R_2 regression at the tau = 2 snapshot
+# ---------------------------------------------------------------------------
+
+R_STAR_DECIDED = 6.14   # v0.4 section 9 item 12: the zero-level edge of Layer 1's winning zones
+
+
+def r_star(pf, delta, Tc=6.0):
+    """R_*(delta): outer radius of {min(V_RA1, V_RA2) <= delta} in the horizon-T_c field (v0.4 8.1)."""
+    V = pf.field(Tc).astype(float)
+    m = np.minimum(V, np.swapaxes(V, 1, 2))
+    rows = np.nonzero(((m <= delta) & (pf.R[:, None, None] > 0)).any(axis=(1, 2)))[0]
+    return float(pf.R[rows].max())
+
+
+def regression_guard(pf, delta, R_star, Tc=6.0):
+    """min over real nodes with R >= R_star of min(V_RA1, V_RA2) at T_c: must exceed delta."""
+    V = pf.field(Tc).astype(float)
+    m = np.minimum(V, np.swapaxes(V, 1, 2))[pf.R >= R_star]
+    return float(m.min())
+
+
+def regression_states(n, tau, R_star, rng):
+    """pi_1 anywhere in Omega; pi_2 in Omega with R_2 > 2 tau + R_star (inside the grid)."""
+    y1 = S.sample_omega(n, rng)
+    y2 = S.sample_omega(n, rng, R_lo=2.0 * tau + R_star, R_hi=12.0)
+    return y1, G.join_state(y1, y2)
+
+
+def regression_limit(pf, y1, tau, delta, Tc=6.0):
+    """
+    The certified limits of v0.4 section 8 item 1, read from the field at pi_1 at horizon tau.
+    {a,b,c,e} and {a,b,c,d,e} limit to Omega only where row T4 can be read (horizon tau + T_c
+    stored); otherwise to what nesting gives, as far_R2_limit does.
+    """
+    win, safe = G.win_flag(pf, y1, tau, delta), G.safe_flag(pf, y1, tau, delta)
+    t4 = np.full(len(y1), G.TRUE if pf.has(tau + Tc) else G.FALSE, np.int8)
+    raw = {'a': win, 'ab': win, 'ac': safe, 'abc': safe, 'abce': t4, 'abcde': t4}
     return C.close_upward(raw)
+
+
+def regression_mismatch(got, want):
+    """Per set: states whose class differs, split into 'certified vs tie' and 'certified flipped'."""
+    out = {}
+    for U in C.SETS:
+        g, w = got[U], want[U]
+        diff = g != w
+        flip = diff & (g != G.TIE) & (w != G.TIE)
+        out[C.SET_NAMES[U]] = dict(differ=int(diff.sum()), flipped=int(flip.sum()))
+    return out
