@@ -13,4 +13,5 @@
 #               sbatch -p gpu-h200 --gres=gpu:h200:1 check_gpu.sbatch   (H200 nodes run RHEL 9)
 cd "$SLURM_SUBMIT_DIR" && source ./common.sh
 nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv
+numba -s 2>&1 | grep -A30 'CUDA Information' || true
 python $REPO/layer2/stage4/pace/check_gpu.py

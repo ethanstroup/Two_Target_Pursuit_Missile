@@ -23,11 +23,58 @@ import numba                                            # noqa: E402
 from numba import cuda                                  # noqa: E402
 
 
+def diagnose():
+    """Why Numba cannot use the GPU: the raw driver call, then Numba's own view."""
+    import ctypes
+    for k in ('CUDA_VISIBLE_DEVICES', 'LD_LIBRARY_PATH', 'CUDA_HOME', 'CUDA_PATH', 'NUMBA_CUDA_DRIVER',
+              'NUMBA_ENABLE_CUDASIM', 'CONDA_PREFIX'):
+        print('   env %s = %r' % (k, os.environ.get(k)))
+    try:
+        import numba_cuda
+        print('   numba-cuda', numba_cuda.__version__, 'at', os.path.dirname(numba_cuda.__file__))
+    except Exception as e:                                # noqa: BLE001
+        print('   numba-cuda import failed:', repr(e))
+    print('   numba.cuda module:', getattr(cuda, '__file__', '?'))
+    # 1. the driver library directly, bypassing Numba
+    try:
+        lib = ctypes.CDLL('libcuda.so.1')
+        rc = lib.cuInit(0)
+        n = ctypes.c_int(-1)
+        rc2 = lib.cuDeviceGetCount(ctypes.byref(n)) if rc == 0 else None
+        print('   raw libcuda.so.1: cuInit -> %s, cuDeviceGetCount -> %s, count %d'
+              ' (0 = success; 34 = stub library; 100 = no device; 999 = unknown)' % (rc, rc2, n.value))
+    except OSError as e:
+        print('   raw libcuda.so.1 not loadable:', e)
+    # 2. which libcuda files the environment could shadow the driver with
+    prefix = os.environ.get('CONDA_PREFIX', '')
+    if prefix:
+        for root, _, files in os.walk(prefix):
+            for f in files:
+                if f.startswith('libcuda.so'):
+                    print('   in env:', os.path.join(root, f))
+    # 3. Numba's own initialization error
+    try:
+        from numba.cuda.cudadrv import driver as drv
+        err = getattr(drv.driver, 'initialization_error', None)
+        print('   numba driver initialization_error:', repr(err))
+        try:
+            drv.driver.ensure_initialized() if hasattr(drv.driver, 'ensure_initialized') else drv.driver.cuInit(0)
+        except Exception as e:                            # noqa: BLE001
+            print('   numba driver init raised:', repr(e))
+    except Exception as e:                                # noqa: BLE001
+        print('   could not inspect numba driver:', repr(e))
+    try:
+        cuda.detect()
+    except Exception as e:                                # noqa: BLE001
+        print('   cuda.detect() raised:', repr(e))
+
+
 def main():
     print('numba', numba.__version__)
     ok = cuda.is_available()
     print('1. cuda.is_available():', ok)
     if not ok:
+        diagnose()
         return 1
     cuda.detect()
     if hasattr(cuda, 'get_current_device'):              # absent in the CUDA simulator
