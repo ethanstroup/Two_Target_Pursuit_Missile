@@ -109,3 +109,38 @@ def _fmt(v):
     if isinstance(v, float):
         return '%.3e' % v
     return str(v)
+
+
+# ---------------------------------------------------------------------------
+# Symmetry images of a full-layout 6D array (Part 2 tests K2, K3)
+# ---------------------------------------------------------------------------
+
+def rf_image(V):
+    """W with W[x] = V[Rf x]: all four angle indices k -> (n - k) mod n (indexmaps.rf_angle)."""
+    import numpy as np
+    n = V.shape[1]
+    idx = (n - np.arange(n)) % n
+    W = np.take(V, idx, axis=1)
+    W = np.take(W, idx, axis=2)
+    W = np.take(W, idx, axis=4)
+    return np.take(W, idx, axis=5)
+
+
+def p_image(V):
+    """W with W[x] = V[P x]: the two pairs exchanged (a view)."""
+    return V.transpose(3, 4, 5, 0, 1, 2)
+
+
+def max_abs_diff(A, B):
+    """max |A - B| as a float, computed in the arrays' dtype (0 exactly when equal); inf on NaN."""
+    import numpy as np
+    return worst(float(np.max(np.abs(A - B))))
+
+
+def make_grid(name):
+    """A preset name (G20 ...) or 'n_Rxn_phi' (e.g. '7x10', for harness checks only)."""
+    import grid6d as G6
+    if 'x' in name and not name.startswith('G'):
+        a, b = name.split('x')
+        return G6.make((int(a), int(b)))
+    return G6.make(name)
