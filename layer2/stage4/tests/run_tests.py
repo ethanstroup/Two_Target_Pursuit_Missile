@@ -3,8 +3,14 @@ run_tests.py -- Layer 2, Stage 4.  Run the pre-registered unit tests, each in it
 write tests/RESULTS.md from their records.  Criteria: tests/CRITERIA.md (fixed before the first run).
 
 Usage, from anywhere:
-    python layer2/stage4/tests/run_tests.py            U1 U2 U3 U5
-    python layer2/stage4/tests/run_tests.py U2 U3      a subset (RESULTS.md lists every record on disk)
+    python layer2/stage4/tests/run_tests.py            the unit tests U1 U2 U3 U4 U5 (about 2 min)
+    python layer2/stage4/tests/run_tests.py K1 K2 K3   the 6D kernel tests (hours on 2 cores; horizon
+                                                       from AE8900_K_TAU, see CRITERIA.md)
+    python layer2/stage4/tests/run_tests.py C1         the CUDA variant in Numba's CUDA simulator
+    python layer2/stage4/tests/run_tests.py G1         the CUDA variant on a GPU (PACE: pace/g1_gpu.sbatch)
+    python layer2/stage4/tests/run_tests.py G2         the float64 build on a GPU (PACE: pace/h200_f64.sbatch)
+    python layer2/stage4/tests/run_tests.py all        everything above, in this order
+    python layer2/stage4/tests/run_tests.py U2 U3      any subset (RESULTS.md lists every record on disk)
 
 Per-test logs and JSON records go to tests/results/ (not tracked by git).  With AE8900_STAGE4_RESULTS
 set, they and RESULTS.md go to that folder instead.
@@ -24,8 +30,16 @@ SCRIPTS = {
     'U1': 'test_u1_indexmaps.py',
     'U2': 'test_u2_weno5.py',
     'U3': 'test_u3_hamiltonian.py',
+    'U4': 'test_u4_targets.py',
     'U5': 'test_u5_dt_convergence.py',
+    'C1': 'test_c1_cuda_sim.py',
+    'K1': 'test_k1_pair1_vs_3d.py',
+    'K2': 'test_k2_half_vs_full.py',
+    'K3': 'test_k3_symmetry.py',
+    'G1': 'test_g1_cuda_gpu.py',
+    'G2': 'test_g2_float64_gpu.py',
 }
+UNIT = ['U1', 'U2', 'U3', 'U4', 'U5']
 
 
 def run(test):
@@ -49,14 +63,21 @@ def results_md():
         path = os.path.join(RESULTS, '%s.json' % test)
         if os.path.exists(path):
             recs.append(json.load(open(path)))
-    lines = ['# Layer 2 Stage 4: results of tests U1, U2, U3, U5', '',
+    lines = ['# Layer 2 Stage 4: test results', '',
              'Written by `run_tests.py` from the records in `results/`. Criteria, fixed before the first run:',
-             '`CRITERIA.md`.', '']
+             '`CRITERIA.md`. Dispositions of failing checks (U3.3, K2.1) are in the decisions doc,',
+             '`Overview/Layer2/Layer2_Stage4_Decisions_2026-11-19.md` §8.', '']
     if recs:
-        v = recs[-1]['versions']
-        lines += ['Environment: Python %s, numpy %s, numba %s, jax %s, hj_reachability %s; %s.'
-                  % (v.get('python'), v.get('numpy'), v.get('numba'), v.get('jax'), v.get('hj_reachability'),
-                     v.get('platform')), '']
+        envs = {}                                         # one line per distinct environment
+        for r in recs:
+            v = r['versions']
+            key = 'Python %s, numpy %s, numba %s, jax %s, hj_reachability %s; %s' % (
+                v.get('python'), v.get('numpy'), v.get('numba'), v.get('jax'), v.get('hj_reachability'),
+                v.get('platform'))
+            envs.setdefault(key, []).append(r['test'])
+        lines += ['Environments:', '']
+        lines += ['- %s: %s.' % (', '.join(tests), key) for key, tests in envs.items()]
+        lines += ['', 'Each record below also carries its own versions in `results/<test>.json`.', '']
     lines += ['| Test | Result | Finished | Wall |', '|---|---|---|---|']
     for r in recs:
         lines.append('| %s %s | **%s** | %s | %.0f s |' % (r['test'], r['title'], 'PASS' if r['passed'] else 'FAIL',
@@ -80,7 +101,9 @@ def results_md():
 
 
 def main():
-    tests = sys.argv[1:] or list(SCRIPTS)
+    tests = sys.argv[1:] or UNIT
+    if tests == ['all']:
+        tests = UNIT + ['C1', 'K1', 'K2', 'K3']
     summary = []
     for t in tests:
         code, wall = run(t)

@@ -1,4 +1,4 @@
-# Layer 2 Stage 4: pre-registered pass criteria, tests U1, U2, U3, U5
+# Layer 2 Stage 4: pre-registered pass criteria, tests U1, U2, U3, U5 (Part 1) and U4, K1, K2, K3, C1, G1 (Part 2)
 
 **Written 2026-11-19, before any test in this folder was run.** The criteria below are fixed. A later
 session may tighten one; none is loosened after results are seen. Results go to `RESULTS.md`, written
@@ -146,3 +146,170 @@ $2.4\times10^{-7}$ of scale. Redefining $F_{R_i}$ as $|\cos\phi_i|+|\cos\psi_i|$
 $(|\sin\phi_i|+|\sin\psi_i|)/|R_i|+1$) would give $2.3\times10^{-7}$, but that is a looser bound chosen
 after the result, so it is not applied here; it is left to Ethan. Both diagnostics are reported in
 `RESULTS.md`.
+
+---
+
+# Part 2: tests U4, K1, K2, K3, C1, G1
+
+**Written 2026-11-28, before any of these tests was run, and written to the laptop's repo folder
+before the first run.** Same rules as Part 1: a later session may tighten a criterion, none is
+loosened after results are seen, and a harness bug is recorded as a dated amendment below. Every
+metric goes through `_common.ratio` or `_common.worst`, so a NaN cannot pass a bound. Each test is
+its own script, run in its own process by `run_tests.py`.
+
+Code under test: `targets.py`, `rhs_kernel.py`, `rk3.py`, `march.py`, `io6d.py` (Part 2), on top of
+Part 1's `grid6d`, `indexmaps`, `ghosts`, `weno5`, `hamiltonian`. Spec: decisions doc §3 (scheme),
+§4 (the six values), §5 (domains), §7 (outputs), §8 (tests).
+
+**Horizons (pre-registered).** In the cloud workspace (2 cores): K1 to $\tau=1$ (four 0.25
+intervals, 148 substeps on G20), K2 and K3 to $\tau=0.5$ (74 substeps). A full G20 solve costs
+about 16 s per substep there (about 40 min to $\tau=1$), so K3's six solves are the binding cost.
+**PACE confirmation run:** the same three scripts with `AE8900_K_TAU=2` (K1, K2, K3 all to
+$\tau=2$, 296 substeps) in a CPU job on `embers` (`pace/k_tests.sbatch`), against the same bounds.
+Each horizon's record is kept apart (the PACE job writes to its own results folder).
+
+**Shared definitions.**
+
+- G20: $n_R=21$, $n_\phi=22$; array $(24,22,22,24,22,22)$; $\Delta R=0.5854$; $\Delta t=0.006836$ (37
+  substeps per 0.25 interval, the last shortened). $\delta=\Delta R$ (config.delta).
+- *Certified class* of a value $V$ at a node: $-1$ if $V<-\delta$, $+1$ if $V>\delta$, $0$ otherwise.
+- *Sign class*: $-1$, $0$, $+1$ for $V<0$, $V=0$, $V>0$.
+- *Exact* means equal as numbers (so $-0=+0$) with zero differences allowed; *bitwise* means equal
+  float32 bit patterns.
+- The kernel is the float32 Numba CPU build unless stated (`rk3.CPUBackend`), marched by
+  `march.March` with hj_reachability's float32 time loop.
+
+## U4. Recipe functions and the six sets' arrays
+
+Reference: `functions()` of `tests/layer2_check_formulation_v03.py`, a verbatim copy of the project's
+`claude/layer2_check_formulation_v03.py` (SHA-256 `9a2728af2fcd1608cd8099d219eb121af8ef205cd716763459a3b364bbb25482`; its checks 7–9 reproduce the
+Formulation's recorded output: 12,725 cases, 9,371 entries, 6,737 / 1,986 / 648, 1,433 unclassified).
+Its `p` is v0.4's $\tilde r_\rho$. Recipe III is not carried and is not tested.
+
+| # | Check | Pass |
+|---|---|---|
+| U4.1 | `targets.recipe` in float64 against `functions()`, recipes I, II, IV, V, $r$ and $\tilde r$: $2\times10^5$ random samples with $\mathcal{l}_{A_i},\mathcal{l}_{B_i},W1_j,W2_j$ uniform on $[-2,2]$; in 30 % of samples every input drawn from $\{-1,-\tfrac12,0,\tfrac12,1\}$ (ties and exact zeros) | exact, and identical sign classes |
+| U4.2 | The same samples rounded to float32: `targets.recipe` in float32 against `functions()` on the rounded inputs | exact |
+| U4.3 | Every exact-first-touch entry of the reference's check 8 (15 zero patterns, its magnitudes and continuation candidates, as float64): `targets.recipe` against `functions()`, and the reference's `sign_class` of the two | exact; identical classes |
+| U4.4 | `targets.set_arrays` for each of the six sets on G20, full layout: $V(x,0)$ and the obstacle at 20,000 random nodes with both pairs on real rows, against a reference built per sample: $\mathcal{l}_{A_i},\mathcal{l}_{B_i}$ from `ell.ell` at the node's float64 coordinates, $W1_j,W2_j$ from Stage 1's `fields.v_ra1`/`v_ra2` at horizon 6, `functions()`, then the §4 table (reach: $\max\{r,-\tilde r\}$, $-\tilde r$; avoid: $\max\{\tilde r,-r\}$, $-r$), rounded to float32 | $\lvert\Delta\rvert\le10^{-6}$ absolute, every sample and set; identical sign classes |
+| U4.5 | Both layouts, every set, G20: no NaN; refreshing the ghost rows again changes nothing; the half-layout arrays equal the full-layout arrays' stored half ($\phi_1$ indices $0..n_\phi/2$) | bitwise |
+| U4.6 | `config.SETS`: recipe and type per set as the §4 table; reach type uses ROLE_TEAM, avoid type ROLE_BANDIT | exact |
+
+Reported: the reference's SHA-256 and checks 7–9; the share of U4.4 samples equal bitwise.
+
+**U4 passes if every row passes.**
+
+## K1. Pair 1 only, against `hj_reachability` in 3D (G20, full layout, $\tau=1$)
+
+Data (`targets.pair1_reach_avoid`): $V(x,0)=\max\{\mathcal{l}_1,-\mathcal{l}_2\}\circ\pi_1$ and obstacle
+$-\mathcal{l}_2\circ\pi_1$, M5's reach-avoid problem with $A_1$ as player 1, constant in pair 2; pole ghost
+rows filled; team role. Reference: `hj_reachability` 0.7.0, float32 (x64 turned off after importing
+Layer 1's `hji.py` and `pole.py`; the grid dtype is asserted), on a 3D `Grid` built directly from
+`grid6d`'s float32 $R$ rows (ghost rows included), angles and spacings, boundary conditions
+(extrapolate, periodic, periodic) as `pole.make_grid`; dynamics `hji.TwoTargetPursuit()`; settings
+`pole.reach_avoid_settings(ell2)` with CFL 0.375; initial value and $\mathcal{l}_2$ the same float32
+arrays as the 6D pair-1 slice; marched by `hj.step` from $-\tau_k$ to $-\tau_{k+1}$ per 0.25
+interval, as `reach_avoid.march`. Compared at every interval end, $\tau=0.25,0.5,0.75,1$.
+
+| # | Check | Pass |
+|---|---|---|
+| K1.1 | The 6D value does not depend on pair 2: at every node, equal to the value at the same pair-1 indices and pair-2 indices (3, 0, 0), every interval end | exact |
+| K1.2 | $\max\lvert V_{6D}-V_{3D}\rvert$ over real pair-1 rows (pair-2 indices (3, 0, 0)) and every interval end | $\le10^{-4}$ absolute |
+| K1.3 | Certified class at $\delta=0.585$ of $V_{6D}$ and $V_{3D}$, every real pair-1 node, every interval end | 0 differences |
+| K1.4 | After the march: no NaN; the 6D ghost rows equal their mirror source (refreshing again changes nothing); the $\tau=1$ snapshot written by `io6d` reads back equal to the array in memory, with a sidecar giving $\tau=1$ and the step count | bitwise |
+
+Reported: $\max\lvert\Delta\rvert$ per interval end, also relative to $\max\lvert V\rvert$; nodes with
+$\lvert\Delta\rvert>10^{-6}$; nodes with opposite strict certified signs; substeps per interval; the
+kernel's $\Delta t$ against the one `euler_step` takes on the reference grid at CFL 0.375; wall times.
+
+**K1 passes if every row passes.**
+
+## K2. Half domain against full domain (G20, $\tau=0.5$)
+
+Set $\{a,b,c,e\}$ (recipe IV, avoid type, bandit role, $V_{RA_2}$ lookups). Initial value and
+obstacle from `targets.set_arrays` in each layout; the same kernel and march; layouts `full` and
+`half`. Compared at both interval ends, $\tau=0.25$ and $0.5$, on every stored node of the half
+layout (ghost rows included) against the full solve restricted to $\phi_1$ indices $0..n_\phi/2$.
+
+| # | Check | Pass |
+|---|---|---|
+| K2.1 | $\max\lvert V_{\mathrm{half}}-V_{\mathrm{full}}\rvert$ | $\le10^{-5}$ absolute |
+| K2.2 | Certified class at $\delta$ at every stored node with real rows in both pairs, $\tau=0.5$ | 0 differences |
+| K2.3 | No NaN in either solve at either interval end | exact |
+
+Reported: the full solve's own $Rf$ asymmetry $\max\lvert V(x)-V(Rf\,x)\rvert$ at each interval end
+(the half domain cannot agree better than that); seconds per substep in each layout.
+The quarter domain is not built (no G50 go), so its half of K2 does not apply.
+
+**K2 passes if every row passes.**
+
+## K3. $P$ and $Rf$ symmetry of the six values (G20, full layout, $\tau=0.5$)
+
+Each of the six sets solved on the full domain from `targets.set_arrays`, its own role. $P$
+exchanges the pairs; $Rf$ negates all four angles ($k\mapsto(n_\phi-k)\bmod n_\phi$), `indexmaps`.
+Maxima over every stored node.
+
+| # | Check | Pass |
+|---|---|---|
+| K3.1 | $\max\lvert V(x)-V(Px)\rvert$ at $\tau=0.5$, each set | $\le10^{-4}$ absolute |
+| K3.2 | $\max\lvert V(x)-V(Rf\,x)\rvert$ at $\tau=0.5$, each set | $\le10^{-4}$ absolute |
+| K3.3 | No NaN in any of the six solves | exact |
+
+Reported: the same two asymmetries of each set's initial value and obstacle (the inputs: $P$-exact
+by construction; $Rf$ only to the rounding of the angle nodes and the 3D field's own asymmetry), and
+of the solved values at $\tau=0.25$; the $Q=Rf\circ P$ asymmetry at $\tau=0.5$; $\min V$, $\max V$ and
+the certified shares per set.
+
+**K3 passes if every row passes.**
+
+## C1. The CUDA variant in Numba's CUDA simulator
+
+Not in the doc's §8 list: added because Numba does not see the GPU in `s4` yet, so the CUDA kernels
+are checked here for logic. The simulator (`NUMBA_ENABLE_CUDASIM=1`, numba-cuda 0.30.4) runs the
+kernels' Python arithmetic without FMA contraction, so agreement with the CPU build must be bitwise.
+Random float32 data, an obstacle below it in about half the nodes.
+
+| # | Check | Pass |
+|---|---|---|
+| C1.1 | One full RK3 step (`rk3.step`: three stages, obstacle, ghost refresh), `CUDABackend` against `CPUBackend`, full layout, grid $(n_R,n_\phi)=(3,6)$, both roles | bitwise |
+| C1.2 | The same, half layout, grid $(3,8)$ (the half map needs $n_\phi/2>3$), bandit role | bitwise |
+| C1.3 | The CUDA ghost refresh kernels against `ghosts.refresh_full` and `ghosts.refresh_half` on random arrays of those grids | bitwise |
+| C1.4 | `CUDABackend.stats()` against host min, max and NaN count, with NaNs planted | exact |
+
+**C1 passes if every row passes.** This is not a test of GPU arithmetic; G1 is.
+
+## G1. The CUDA variant on a PACE GPU (to run once `pace/check_gpu.sbatch` passes)
+
+`pace/check_cuda_kernel.py`, on an H100 in `s4`. NVVM's default `-fma=1` contracts multiply-adds, so
+the GPU matches the CPU to round-off, not bitwise.
+
+| # | Check | Pass |
+|---|---|---|
+| G1.1 | One RK3 step of set $\{a,b,c,e\}$'s initial data on G20, GPU against the CPU build, full and half layouts | $\max\lvert\Delta\rvert\le10^{-5}$ absolute |
+| G1.2 | Ghost refresh kernels against `ghosts.py`, G20, both layouts | bitwise |
+| G1.3 | K1's 6D march to $\tau=0.5$ on the GPU against the same march on the CPU build | $\max\lvert\Delta\rvert\le10^{-4}$ absolute; 0 certified-class differences at $\delta$ |
+
+Reported: seconds per substep on the GPU at G20 (full and half).
+
+**G1 passes if every row passes.**
+
+## Part 2 amendments
+
+**Amendment P2-1, 2026-11-28, U4.5 (after a harness check on a toy $5\times10$ grid, before the
+registered G20 run).** The clause "the half-layout arrays equal the full-layout arrays' stored half"
+is scored, bitwise, on every node whose pair-1 row is real. On the pair-1 ghost rows it cannot hold
+bitwise by design: there the half layout's refresh (`ghosts.refresh_half`) reads the mirror source
+through the $Rf$ map, so it holds the full array's value at the $Rf$ image of the source, which
+differs from the source's own value by the input's $Rf$ asymmetry. On those rows the clause is
+replaced by an exact one: each pair-1 ghost node $x$ of the half layout equals the full-layout array
+at `indexmaps.half_index(M1(x))`, bitwise. The difference from the full layout on the ghost rows is
+reported. The toy run: sets $\{a\}$ and $\{a,c\}$ passed the original clause; the four sets with
+$V_{RA}$ lookups failed it on pair-1 ghost rows only, by at most $3.7\times10^{-9}$ (the interpolated
+field's own $Rf$ asymmetry). Every other U4 check passed there. No bound changed.
+
+**Note, 2026-11-28 (no criterion changed).** Before any Part 2 test ran, `_jit.py` was changed to
+compile CPU device functions with `inline='always'` (2.9 times faster stage loop at G20, output bitwise
+identical). Part 1's U1, U2, U3 and U5 were rerun with it, in an environment with Part 1's versions
+(numpy 2.5.3, numba 0.68.1, JAX 0.11.2, hj_reachability 0.7.0): every number is identical to the
+2026-11-19 record. With JAX 0.12.1 (either build) U3.4 reads $6.2\times10^{-6}$ instead of
+$7.4\times10^{-6}$; that is the reference's rounding moving, not the kernel's.

@@ -1,16 +1,28 @@
-# Layer 2 Stage 4: results of tests U1, U2, U3, U5
+# Layer 2 Stage 4: test results
 
 Written by `run_tests.py` from the records in `results/`. Criteria, fixed before the first run:
-`CRITERIA.md`.
+`CRITERIA.md`. Dispositions of failing checks (U3.3, K2.1) are in the decisions doc,
+`Overview/Layer2/Layer2_Stage4_Decisions_2026-11-19.md` §8.
 
-Environment: Python 3.13.18, numpy 2.5.3, numba 0.68.1, jax 0.11.2, hj_reachability 0.7.0; Linux-6.18.44-fc-v726-x86_64-with-glibc2.39.
+Environments:
+
+- U1, U2, U3, U4, U5, C1, K1, K2, K3: Python 3.13.18, numpy 2.5.3, numba 0.68.1, jax 0.11.2, hj_reachability 0.7.0; Linux-6.18.44-fc-v880-x86_64-with-glibc2.39.
+- G1: Python 3.11.18, numpy 2.4.6, numba 0.68.1, jax 0.10.2, hj_reachability 0.7.0; Linux-5.14.0-687.64.1.el9_8.x86_64-x86_64-with-glibc2.34.
+
+Each record below also carries its own versions in `results/<test>.json`.
 
 | Test | Result | Finished | Wall |
 |---|---|---|---|
-| U1 Index maps and ghost refresh | **PASS** | 2026-11-19 21:01:53 | 26 s |
-| U2 WENO5 against hj_reachability WENO5, float32 | **PASS** | 2026-11-19 21:01:59 | 5 s |
-| U3 Hamiltonian and Lax-Friedrichs rate | **FAIL** | 2026-11-19 21:02:04 | 4 s |
-| U5 Time step and WENO5 convergence | **PASS** | 2026-11-19 21:02:16 | 12 s |
+| U1 Index maps and ghost refresh | **PASS** | 2026-11-28 12:26:24 | 30 s |
+| U2 WENO5 against hj_reachability WENO5, float32 | **PASS** | 2026-11-28 12:26:33 | 7 s |
+| U3 Hamiltonian and Lax-Friedrichs rate | **FAIL** | 2026-11-28 12:26:38 | 4 s |
+| U4 Recipe functions and the six sets' arrays | **PASS** | 2026-11-28 12:41:02 | 61 s |
+| U5 Time step and WENO5 convergence | **PASS** | 2026-11-28 12:27:00 | 21 s |
+| C1 CUDA variant in the Numba CUDA simulator | **PASS** | 2026-11-28 12:50:50 | 586 s |
+| K1 Pair 1 only against hj_reachability 3D (G20, tau = 1) | **PASS** | 2026-11-28 13:37:22 | 2792 s |
+| K2 Half domain against full domain (G20, set abce, tau = 0.5) | **FAIL** | 2026-11-28 19:15:49 | 2566 s |
+| K3 P and Rf symmetry of the six values (G20, tau = 0.5) | **PASS** | 2026-11-28 21:14:40 | 7130 s |
+| G1 CUDA variant on a GPU against the CPU build (G20) | **PASS** | 2026-11-30 13:35:50 | 477 s |
 
 ## U1. Index maps and ghost refresh: PASS
 
@@ -70,6 +82,33 @@ Reported, not scored:
 - Isaacs: |min-max - max-min| / scale, both roles: 0.000e+00
 - samples per role: 100000
 
+## U4. Recipe functions and the six sets' arrays: PASS
+
+| # | Check | Value | Bound | Result |
+|---|---|---|---|---|
+| U4.1 | float64 recipe == functions(), I II IV V, r and r~, 200000 samples (30% on a tie grid) | 0.000e+00 (sign-class differences 0) | exact; same sign classes | pass |
+| U4.2 | float32 recipe == functions() of the float32-rounded inputs | 0.000e+00 | exact | pass |
+| U4.3 | check-8 first-touch entries (7072): recipe == functions(), and sign_class | 0.000e+00 (class differences 0) | exact; same classes | pass |
+| U4.4 | six sets on G20, full layout: V(x,0) and obstacle at 20000 random real nodes vs functions() of independently evaluated inputs (float32) | 0.000e+00 (sign-class differences 0) | 1e-6 absolute; same sign classes | pass |
+| U4.5 | both layouts, every set: no NaN, ghost refresh idempotent, half == full stored half on real pair-1 rows, half pair-1 ghost rows == full at their half-map source | bitwise | bitwise | pass |
+| U4.6 | config.SETS recipe, type and role per the section 4 table | exact | exact | pass |
+
+Reported, not scored:
+
+- reference file SHA-256: 9a2728af2fcd1608cd8099d219eb121af8ef205cd716763459a3b364bbb25482
+- reference check 7: {'cases': 12725, 'r_lt_e': 0, 'live_violations': 0}
+- reference check 8: {'entries': 9371, 'g_nonzero': 0, 'psi_pos_not_fav': 0, 'r_pos_not_unf': 0, 'fav_with_r_pos': 0, 'unclassified': 1433, 'unclassified_unexplained': 0, 'single_zero_pair_mismatch': 0, 'fav': 6737, 'unf': 1986, 'und': 648}
+- random inputs: exact zeros among the 1600000 values: 96644
+- continuation field: 101x102_T10_pole at horizon 6
+- a: V(x,0) min -0.7854 max 9.0000; obstacle min -9.0000 max 0.7854
+- ac: V(x,0) min -0.7854 max 9.0000; obstacle min -9.0000 max 0.7854
+- ab: V(x,0) min -0.7854 max 9.0000; obstacle min -9.0000 max 0.7854
+- abc: V(x,0) min -0.7854 max 9.0000; obstacle min -9.0000 max 0.7854
+- abce: V(x,0) min -0.7854 max 9.0000; obstacle min -9.0000 max 0.7854
+- abcde: V(x,0) min -0.7854 max 9.0000; obstacle min -9.0000 max 0.7854
+- U4.4 bitwise-equal values: 240000 of 240000
+- U4.5 max |half - full stored half| on pair-1 ghost rows (the data's Rf asymmetry; not scored): 0.000e+00
+
 ## U5. Time step and WENO5 convergence: PASS
 
 | # | Check | Value | Bound | Result |
@@ -98,3 +137,89 @@ Reported, not scored:
 - G30 float32 build: max error exp(R/2) interior 3.683e-03, periodic 2.117e-03
 - G42 float32 build: max error exp(R/2) interior 1.111e-03, periodic 4.053e-04
 - G50 float32 build: max error exp(R/2) interior 4.277e-04, periodic 1.693e-04
+
+## C1. CUDA variant in the Numba CUDA simulator: PASS
+
+| # | Check | Value | Bound | Result |
+|---|---|---|---|---|
+| C1.1 | one RK3 step, CUDABackend (simulator) == CPUBackend, full layout, grid (3, 6), both roles | bitwise (role 0: 0 differing nodes (159 s); role 1: 0 differing nodes (91 s)) | bitwise | pass |
+| C1.2 | one RK3 step, half layout, grid (3, 8), bandit role | bitwise (0 differing nodes (289 s)) | bitwise | pass |
+| C1.3 | CUDA ghost refresh kernels == ghosts.refresh_full / refresh_half | bitwise (full (3, 6) True; half (3, 8) True; full (3, 8) True) | bitwise | pass |
+| C1.4 | CUDABackend.stats() == host (nanmin, nanmax, NaN count), 3 NaNs planted | (-4.013730525970459, 4.423092365264893, 3) | exact (-4.013730525970459, 4.423092365264893, 3) | pass |
+
+Reported, not scored:
+
+- simulator: NUMBA_ENABLE_CUDASIM=1, cuda.is_available() True
+- numba-cuda: 0.30.4
+
+## K1. Pair 1 only against hj_reachability 3D (G20, tau = 1): PASS
+
+| # | Check | Value | Bound | Result |
+|---|---|---|---|---|
+| K1.1 | 6D value independent of pair 2 (every node vs pair-2 indices (3, 0, 0)), every interval end | 0.000e+00 | exact (0) | pass |
+| K1.2 | max |V6D - V3D| over real pair-1 rows, every interval end | 1.240e-05 | 1e-4 absolute | pass |
+| K1.3 | certified class at delta = 0.585, every real pair-1 node and interval end | 0 (opposite strict signs 0) | 0 differences | pass |
+| K1.4 | no NaN; ghost rows = mirror (second refresh changes nothing); io6d snapshot reads back | NaN 0, ghosts True, snapshot True | bitwise | pass |
+
+Reported, not scored:
+
+- 6D pair-1 slice of V(x,0) equals the 3D initial value (ghost rows by the pole rule): True
+- tau = 0.25: max |V6D - V3D| = 2.861e-06 (relative to max |V| 3.179e-07); nodes above 1e-6: 286; certified-class differences 0
+- tau = 0.50: max |V6D - V3D| = 1.240e-05 (relative to max |V| 1.378e-06); nodes above 1e-6: 1022; certified-class differences 0
+- tau = 0.75: max |V6D - V3D| = 1.240e-05 (relative to max |V| 1.378e-06); nodes above 1e-6: 977; certified-class differences 0
+- tau = 1.00: max |V6D - V3D| = 1.240e-05 (relative to max |V| 1.378e-06); nodes above 1e-6: 1018; certified-class differences 0
+- substeps per interval: [37, 37, 37, 37]
+- kernel dt 0.00683625694; hj euler_step dt on the reference grid at CFL 0.375 0.00683625694 (float32); relative difference: 0.000e+00
+- seconds per 6D substep, last interval (the first includes compilation): 1.760e+01
+- wall: 6D march 2782 s, 3D reference 3 s
+
+## K2. Half domain against full domain (G20, set abce, tau = 0.5): FAIL
+
+| # | Check | Value | Bound | Result |
+|---|---|---|---|---|
+| K2.1 | max |V_half - V_full| over every stored node, every interval end | 1.180e-05 | 1e-5 absolute | **FAIL** |
+| K2.2 | certified class at delta = 0.585, stored nodes with real rows, tau = 0.50 | 0 | 0 differences | pass |
+| K2.3 | no NaN in either solve at any interval end | 0 | exact (0) | pass |
+
+Reported, not scored:
+
+- tau = 0.25: max |V_half - V_full| = 2.861e-06; nodes above 1e-6: 438; full solve Rf asymmetry 3.576e-06
+- tau = 0.50: max |V_half - V_full| = 1.180e-05; nodes above 1e-6: 7968; full solve Rf asymmetry 1.168e-05
+- seconds per substep, last interval (the first includes compilation): full 15.13, half 17.40
+
+## K3. P and Rf symmetry of the six values (G20, tau = 0.5): PASS
+
+| # | Check | Value | Bound | Result |
+|---|---|---|---|---|
+| K3.1 | max |V(x) - V(Px)| at tau = 0.5, each set (worst of 6) | 1.121e-05 (a 6.2e-06, ac 4.2e-06, ab 8.3e-06, abc 4.3e-06, abce 1.1e-05, abcde 1.1e-05) | 1e-4 absolute | pass |
+| K3.2 | max |V(x) - V(Rf x)| at tau = 0.5, each set (worst of 6) | 1.520e-05 (a 4.9e-06, ac 5.7e-06, ab 7.4e-06, abc 5.4e-06, abce 1.2e-05, abcde 1.5e-05) | 1e-4 absolute | pass |
+| K3.3 | no NaN in any solve, any interval end | 0 | exact (0) | pass |
+
+Reported, not scored:
+
+- a inputs: V(x,0) P 0.000e+00 Rf 0.000e+00; obstacle P 0.000e+00 Rf 0.000e+00
+- a (I, reach, role 0): tau 0.25 P 2.861e-06 Rf 2.861e-06; tau 0.50 P 6.199e-06 Rf 4.888e-06; Q asymmetry 7.391e-06; min V -0.9101, max V 9.0000; certified shares (V<-d, tie, V>d) [0.0165, 0.3266, 0.6569]; 74 substeps, 1395 s
+- ac inputs: V(x,0) P 0.000e+00 Rf 0.000e+00; obstacle P 0.000e+00 Rf 0.000e+00
+- ac (I, avoid, role 1): tau 0.25 P 2.503e-06 Rf 2.861e-06; tau 0.50 P 4.172e-06 Rf 5.722e-06; Q asymmetry 4.292e-06; min V -0.8928, max V 9.0000; certified shares (V<-d, tie, V>d) [0.0261, 0.3267, 0.6472]; 74 substeps, 1150 s
+- ab inputs: V(x,0) P 0.000e+00 Rf 0.000e+00; obstacle P 0.000e+00 Rf 0.000e+00
+- ab (II, reach, role 0): tau 0.25 P 3.815e-06 Rf 3.815e-06; tau 0.50 P 8.345e-06 Rf 7.391e-06; Q asymmetry 1.013e-05; min V -0.9121, max V 9.0000; certified shares (V<-d, tie, V>d) [0.0204, 0.3339, 0.6457]; 74 substeps, 1144 s
+- abc inputs: V(x,0) P 0.000e+00 Rf 0.000e+00; obstacle P 0.000e+00 Rf 0.000e+00
+- abc (II, avoid, role 1): tau 0.25 P 2.384e-06 Rf 2.861e-06; tau 0.50 P 4.292e-06 Rf 5.364e-06; Q asymmetry 5.007e-06; min V -0.8903, max V 9.0000; certified shares (V<-d, tie, V>d) [0.0149, 0.3237, 0.6614]; 74 substeps, 1145 s
+- abce inputs: V(x,0) P 0.000e+00 Rf 0.000e+00; obstacle P 0.000e+00 Rf 0.000e+00
+- abce (IV, avoid, role 1): tau 0.25 P 2.265e-06 Rf 3.576e-06; tau 0.50 P 1.121e-05 Rf 1.168e-05; Q asymmetry 1.192e-05; min V -0.8008, max V 9.0000; certified shares (V<-d, tie, V>d) [0.0002, 0.0519, 0.9479]; 74 substeps, 1137 s
+- abcde inputs: V(x,0) P 0.000e+00 Rf 0.000e+00; obstacle P 0.000e+00 Rf 0.000e+00
+- abcde (V, avoid, role 1): tau 0.25 P 2.265e-06 Rf 3.576e-06; tau 0.50 P 1.121e-05 Rf 1.520e-05; Q asymmetry 1.502e-05; min V -0.8008, max V 9.0000; certified shares (V<-d, tie, V>d) [0.0002, 0.0506, 0.9492]; 74 substeps, 1120 s
+
+## G1. CUDA variant on a GPU against the CPU build (G20): PASS
+
+| # | Check | Value | Bound | Result |
+|---|---|---|---|---|
+| G1.1 | one RK3 step of set abce on G20, GPU vs CPU, full and half layouts | 9.537e-07 (full: 9.537e-07, GPU 0.068 s per substep; half: 9.537e-07, GPU 0.041 s per substep) | 1e-5 absolute | pass |
+| G1.2 | CUDA ghost refresh kernels == ghosts.py, G20, both layouts | bitwise (full True; half True) | bitwise | pass |
+| G1.3 | K1's 6D march to tau = 0.5, GPU vs CPU: max |diff|; certified-class differences | 1.240e-05 (class differences 0) | 1e-4 absolute; 0 class differences | pass |
+
+Reported, not scored:
+
+- device: NVIDIA H100 80GB HBM3, compute capability ComputeCapability(major=9, minor=0)
+- G1.3 wall: CPU 309 s, GPU 5 s (both include compilation)
+- G1.3 GPU seconds per substep, last interval: 2.676e-04
