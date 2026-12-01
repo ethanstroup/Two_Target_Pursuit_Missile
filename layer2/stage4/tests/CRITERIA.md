@@ -1,4 +1,4 @@
-# Layer 2 Stage 4: pre-registered pass criteria, tests U1, U2, U3, U5 (Part 1) and U4, K1, K2, K3, C1, G1 (Part 2)
+# Layer 2 Stage 4: pre-registered pass criteria, tests U1, U2, U3, U5 (Part 1), U4, K1, K2, K3, C1, G1 (Part 2), G2 (Part 3) and P1, K5 (Part 4)
 
 **Written 2026-11-19, before any test in this folder was run.** The criteria below are fixed. A later
 session may tighten one; none is loosened after results are seen. Results go to `RESULTS.md`, written
@@ -313,3 +313,97 @@ identical). Part 1's U1, U2, U3 and U5 were rerun with it, in an environment wit
 (numpy 2.5.3, numba 0.68.1, JAX 0.11.2, hj_reachability 0.7.0): every number is identical to the
 2026-11-19 record. With JAX 0.12.1 (either build) U3.4 reads $6.2\times10^{-6}$ instead of
 $7.4\times10^{-6}$; that is the reference's rounding moving, not the kernel's.
+
+---
+
+# Part 3: test G2 (float64 build on a GPU)
+
+**This Part was written on 2026-11-30 at about 22:00 EST, after G2 ran (job 16405378, started 20:56).**
+The decisions doc (§8) records G2 as "registered in CRITERIA Part 3 before any run", but this file
+did not contain a Part 3: the laptop copy and the commit G2 ran from (`f7866ce`, committed 20:31)
+both end at Part 2. The bounds themselves were fixed before the run: they are the literal
+comparisons in `tests/test_g2_float64_gpu.py`, which is in that commit, unchanged since, and the
+decisions doc's §8 row gives the same numbers. The table below copies them from the script; no bound
+was chosen or changed here. The gap is recorded so that the record does not claim more than it holds.
+
+G20, float64 (`grid6d.make('G20', dtype=float64)`), Numba CUDA build against the Numba CPU build in
+float64. NVVM contracts multiply-adds on the GPU (`-fma=1`), so agreement is to round-off; the ghost
+refresh is pure copying and must be bitwise. $\delta=\Delta R=0.5854$.
+
+| # | Check | Pass |
+|---|---|---|
+| G2.1 | One RK3 step of set $\{a,b,c,e\}$'s initial data, GPU against CPU, full and half layouts | $\max\lvert\Delta\rvert\le10^{-12}$ absolute |
+| G2.2 | CUDA ghost refresh kernels against `ghosts.refresh_full` and `ghosts.refresh_half` on random float64 arrays | bitwise |
+| G2.3 | K1's 6D march (team role, `targets.pair1_reach_avoid`) to $\tau=0.5$, GPU against CPU | $\max\lvert\Delta\rvert\le10^{-10}$ absolute and 0 certified-class differences at $\delta$ |
+| G2.4 | K2 on the GPU: set $\{a,b,c,e\}$, half against full, to $\tau=2$, every stored node of the half layout at every interval end; certified classes at $\tau=2$ on nodes with real rows in both pairs | $\max\lvert\Delta\rvert\le10^{-10}$ absolute and 0 class differences |
+| G2.5 | K3 on the GPU: each of the six sets on the full layout to $\tau=2$, $\max\lvert V(x)-V(Px)\rvert$ and $\max\lvert V(x)-V(Rf\,x)\rvert$ over every stored node and interval end, worst set | $\le10^{-10}$ absolute |
+| G2.6 | No NaN in any solve at any interval end | exact |
+
+Harness check (`AE8900_G2_HARNESS=1`: CPU backend in place of the GPU, $7\times10$ grid, $\tau$ 0.25
+and 0.5) scores nothing. **G2 passes if every row passes.**
+
+---
+
+# Part 4: tests P1 (`run_set.py`) and K5 (stability of the production solves)
+
+**Written 2026-11-30, before either test was run, and written to the laptop's repo folder before the
+first run.** Same rules as Parts 1 and 2. `run_set.py` was exercised by hand while it was written
+(a $7\times10$ grid on the CPU, a $3\times8$ grid in the CUDA simulator); those runs score nothing.
+Part 2's definitions (certified class, *exact*, *bitwise*, now meaning equal bit patterns in the
+array's own dtype) apply.
+
+## P1. `run_set.py` end to end (cloud workspace, CPU and the CUDA simulator)
+
+Float64 throughout, half domain, set $\{a,b,c,e\}$ (recipe IV: $V_{RA_2}$ lookups, bandit role).
+CPU runs on the grid $7\times10$ ($n_R=7$, $n_\phi=10$; $n_\phi/2=5>3$, as the half map needs), each
+`run_set.py` call in its own process, output in a temporary folder (`--out`). The *direct march* is
+`targets.set_arrays` + `rk3.CPUBackend` + `march.March(..., write=False)` in the test's own process,
+on the same grid, set, layout and dtype. *Expected steps* at $\tau$: the sum of
+`march.interval_substeps` over the 0.25 intervals up to $\tau$, in float64.
+
+| # | Check | Pass |
+|---|---|---|
+| P1.1 | Fresh run, `--device cpu --tau 1 --snap-taus 0.5 --restart none`: exit code 0; the folder holds snapshots at $\tau=0.5$ and $1$ and no other snapshot, no checkpoint; each sidecar gives kind snapshot, set `abce`, layout half, dtype float64, its $\tau$ and the expected steps; the run record says complete with $\tau_{\text{end}}=1$ and one history entry per interval end (4) | exact |
+| P1.2 | P1.1's $\tau=0.5$ and $\tau=1$ snapshots against the direct march at the same interval ends | bitwise |
+| P1.3 | Restart from a checkpoint inside an interval: a run to $\tau=0.5$ with a checkpoint after every substep (`--checkpoint-min 1e-9 --keep 0 --keep-checkpoints`); its checkpoint with the median step count among those strictly inside $(0.25,0.5)$ is copied alone (array and sidecar) to an empty folder; `--restart <that file> --tau 1 --snap-taus 0.5` there: exit 0, and its $\tau=1$ snapshot equals P1.1's, with the same step count | bitwise |
+| P1.4 | Restart from a snapshot: P1.1's $\tau=0.5$ snapshot copied alone to an empty folder; `--restart auto --tau 1 --snap-taus 0.5` picks it (the run log names it) and its $\tau=1$ snapshot equals P1.1's, with the same step count | bitwise |
+| P1.5 | P1.1's command again in P1.1's finished folder (`--restart auto`): exit 0, and no file in the folder is added, removed or changed (names, sizes, modification times) | exact |
+| P1.6 | NaN stop: `run_set.main` in the test's process, fresh, `--tau 1`, with a hook that sets one real node of $V$ to NaN right after the 5th ghost refresh (substep 5, inside the first interval): returns 2; the folder holds a checkpoint whose sidecar says `why: nan`, and no snapshot; the run record's last segment says `exit: nan`. Then `run_set.py --restart auto` on that folder, in its own process: exit 2, and no file in the folder changes | exact |
+| P1.7 | The monitor: P1.1's run record, at every interval end $\tau_k$, gives the maximum of $V(\tau_k)-V(\tau_{k-1})$ and the counts of nodes where it is $>0$, $>10^{-11}$ and NaN. Recomputed with numpy over every stored node, $V(\tau_0)$ from `targets.set_arrays` and the others from the direct march | exact (the same numbers) |
+| P1.8 | The GPU path in Numba's CUDA simulator (`NUMBA_ENABLE_CUDASIM=1`): `--device gpu`, grid $3\times8$, `--tau 0.25`: exit 0, and its $\tau=0.25$ snapshot equals the same command with `--device cpu` (the simulator runs the kernels without FMA contraction, test C1) | bitwise |
+
+Reported: wall times; the monitor's largest increase in each run.
+
+**P1 passes if every row passes.**
+
+## K5. Stability of the six production solves (G30 first, then G42)
+
+The production runs themselves (`pace/run_set.sbatch`): `run_set.py` defaults, float64, half domain,
+GPU, $\tau=6$, monitor on, one run per set. K5 reads each set's run record and snapshot sidecars from
+`config.out_dir(grid, set)` (`$AE8900_STAGE4_OUT/<grid>/<set>/`). Registered for G30 (`run_tests.py
+K5`), scored before the G42 runs are submitted; the same rows are scored on the G42 runs when they
+finish (`run_tests.py K5G42`, its own record).
+
+**Why K5.2 has a tolerance.** The decisions doc (§8) suggested "exact" for $V$ nonincreasing in $\tau$.
+In exact arithmetic each RK3 stage only lowers $V$ ($\min(0,\hat H)$) and the obstacle never raises it
+above its old value, because $V\ge$ obstacle at every node from $\tau=0$ on (§4: $V(x,0)=\max\{r,-\tilde r\}\ge-\tilde r$
+and $\max\{\tilde r,-r\}\ge-r$). In floating point the last stage is $\mathrm{fl}(\tfrac13)V+\mathrm{fl}(\tfrac23)X$,
+and $\mathrm{fl}(\tfrac13)+\mathrm{fl}(\tfrac23)=1-2^{-54}$ in float64, so where the rate is clipped to 0 and
+$V<0$ the result can round up by an ulp; the second stage's $\tfrac34V$ rounds too. So a node can rise by
+a few ulps per substep: at most about $3\,\mathrm{ulp}(9)=5\times10^{-15}$ ($\lvert V\rvert\le9$), and over an
+interval (72 substeps on G30, 130 on G42) at most about $7\times10^{-13}$ even if every substep rounded
+the same way. The bound $\varepsilon=10^{-11}$ per interval sits above that and $10^{10}$ times below
+$\delta$. It was fixed in `run_set.py` (`MONITOR_EPS`) before any run; the hand runs above then showed
+increases of up to $1.1\times10^{-16}$ on the $7\times10$ grid.
+
+| # | Check | Pass |
+|---|---|---|
+| K5.1 | Each of the six sets: the run record says complete, $\tau_{\text{end}}=6$, float64, half layout, monitor on; it has a history entry at each of the 24 interval ends; NaN count 0 at every one (the march's own count, and the monitor's) | exact |
+| K5.2 | $V$ nonincreasing in $\tau$: each set, each interval end, the monitor's $\max(V(\tau_k)-V(\tau_{k-1}))$ over every stored node | $\le\varepsilon=10^{-11}$ absolute |
+| K5.3 | Each set's snapshots at $\tau=2,4,5,6$ exist with sidecars: kind snapshot, the grid, layout half, dtype float64, their $\tau$, and the expected steps (float64 loop) | exact |
+
+Reported: per set, the number of nodes with any increase $>0$ (largest interval), $\min V$ and $\max V$
+at $\tau=2,4,5,6$, wall time and seconds per substep, the GPU, and any restart (its point and the span
+from the last interval end before the stop to the restart point, which the monitor does not cover).
+
+**K5 passes if every row passes for all six sets.**

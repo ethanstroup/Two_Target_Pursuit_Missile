@@ -9,6 +9,9 @@ Usage, from anywhere:
     python layer2/stage4/tests/run_tests.py C1         the CUDA variant in Numba's CUDA simulator
     python layer2/stage4/tests/run_tests.py G1         the CUDA variant on a GPU (PACE: pace/g1_gpu.sbatch)
     python layer2/stage4/tests/run_tests.py G2         the float64 build on a GPU (PACE: pace/h200_f64.sbatch)
+    python layer2/stage4/tests/run_tests.py P1         run_set.py end to end (CPU and the CUDA simulator, ~15 min)
+    python layer2/stage4/tests/run_tests.py K5         stability of the six G30 production runs (reads their
+                                                       run records; K5G42 the same on G42)
     python layer2/stage4/tests/run_tests.py all        everything above, in this order
     python layer2/stage4/tests/run_tests.py U2 U3      any subset (RESULTS.md lists every record on disk)
 
@@ -38,6 +41,9 @@ SCRIPTS = {
     'K3': 'test_k3_symmetry.py',
     'G1': 'test_g1_cuda_gpu.py',
     'G2': 'test_g2_float64_gpu.py',
+    'P1': 'test_p1_run_set.py',
+    'K5': 'test_k5_stability.py',
+    'K5G42': 'test_k5_stability.py',
 }
 UNIT = ['U1', 'U2', 'U3', 'U4', 'U5']
 
@@ -47,7 +53,8 @@ def run(test):
     log = os.path.join(RESULTS, '%s.log' % test)
     t0 = time.time()
     with open(log, 'w', encoding='utf-8') as f:
-        p = subprocess.Popen([sys.executable, '-u', os.path.join(HERE, SCRIPTS[test])], cwd=HERE,
+        # the test name goes along as argv[1]: one script can serve two records (K5 on G30, K5G42 on G42)
+        p = subprocess.Popen([sys.executable, '-u', os.path.join(HERE, SCRIPTS[test]), test], cwd=HERE,
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8',
                              errors='replace', env=dict(os.environ, PYTHONIOENCODING='utf-8'))
         for line in p.stdout:
@@ -64,8 +71,8 @@ def results_md():
         if os.path.exists(path):
             recs.append(json.load(open(path)))
     lines = ['# Layer 2 Stage 4: test results', '',
-             'Written by `run_tests.py` from the records in `results/`. Criteria, fixed before the first run:',
-             '`CRITERIA.md`. Dispositions of failing checks (U3.3, K2.1) are in the decisions doc,',
+             'Written by `run_tests.py` from the records in `results/`. Criteria: `CRITERIA.md` (Part 3, G2,',
+             'was written after its run; see the note there). Dispositions of failing checks (U3.3, K2.1) are in the decisions doc,',
              '`Overview/Layer2/Layer2_Stage4_Decisions_2026-11-19.md` §8.', '']
     if recs:
         envs = {}                                         # one line per distinct environment
