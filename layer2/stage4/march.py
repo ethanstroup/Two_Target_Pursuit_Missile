@@ -22,7 +22,9 @@ every `log_every` substeps and at every interval end.  A NaN stops the march (Fl
 after an emergency checkpoint.
 
 RESTART: March.resume(path) reloads V and the loop state (tau_k, the float32 t, step count) from a
-checkpoint; the march then continues bit for bit as if it had not stopped.
+checkpoint; the march then continues bit for bit as if it had not stopped.  It also takes a snapshot
+(added 2026-11-30 for run_set.py): a snapshot is written at an interval end, where the loop starts
+its next interval afresh with t = dtype(-tau), so V, tau and the step count are the whole state.
 """
 
 import glob
@@ -105,15 +107,24 @@ class March:
         return path
 
     def resume(self, path):
-        """Load a checkpoint written by this class; the next run() continues from it."""
+        """Load a checkpoint or a snapshot written by this class; the next run() continues from it."""
         A, m = io6d.load(path)
-        if m.get('kind') != 'checkpoint':
-            raise ValueError('%s is not a checkpoint' % path)
+        kind = m.get('kind')
+        if kind not in ('checkpoint', 'snapshot'):
+            raise ValueError('%s is neither a checkpoint nor a snapshot' % path)
         for key, mine in (('n_R', self.g.n_R), ('n_phi', self.g.n_phi), ('layout', self.be.layout),
-                          ('set', self.set_name), ('role', self.be.role), ('dt_bits', self._meta()['dt_bits'])):
+                          ('set', self.set_name), ('role', self.be.role), ('dt_bits', self._meta()['dt_bits']),
+                          ('interval', self.interval)):
             if m[key] != mine:
-                raise ValueError('checkpoint %s has %s = %r, this march %r' % (path, key, m[key], mine))
+                raise ValueError('%s %s has %s = %r, this march %r' % (kind, path, key, m[key], mine))
+        if str(A.dtype) != str(self.g.dtype):
+            raise ValueError('%s %s is %s, this march %s' % (kind, path, A.dtype, self.g.dtype))
         self.be.set_V(A)
+        if kind == 'snapshot':                    # an interval end: the next interval starts afresh
+            self.tau, self.steps = float(m['tau']), int(m['steps'])
+            self.t, self._resume_next = None, None
+            self.log('   resumed from snapshot %s: step %d, tau %.2f' % (path, self.steps, self.tau))
+            return
         bits = np.array(m['t_bits'], dtype=np.uint32 if self.g.dtype == np.float32 else np.uint64)
         self.t = bits.view(self.g.dtype)[()]
         self.tau, self.steps = float(m['tau_k']), int(m['steps'])

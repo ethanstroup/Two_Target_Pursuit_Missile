@@ -1,13 +1,14 @@
 # Layer 2 Stage 4: test results
 
-Written by `run_tests.py` from the records in `results/`. Criteria, fixed before the first run:
-`CRITERIA.md`. Dispositions of failing checks (U3.3, K2.1) are in the decisions doc,
+Written by `run_tests.py` from the records in `results/`. Criteria: `CRITERIA.md` (Part 3, G2,
+was written after its run; see the note there). Dispositions of failing checks (U3.3, K2.1) are in the decisions doc,
 `Overview/Layer2/Layer2_Stage4_Decisions_2026-11-19.md` §8.
 
 Environments:
 
 - U1, U2, U3, U4, U5, C1, K1, K2, K3: Python 3.13.18, numpy 2.5.3, numba 0.68.1, jax 0.11.2, hj_reachability 0.7.0; Linux-6.18.44-fc-v880-x86_64-with-glibc2.39.
 - G1: Python 3.11.18, numpy 2.4.6, numba 0.68.1, jax 0.10.2, hj_reachability 0.7.0; Linux-5.14.0-687.64.1.el9_8.x86_64-x86_64-with-glibc2.34.
+- P1: Python 3.13.18, numpy 2.5.3, numba 0.68.1, jax 0.11.2, hj_reachability 0.7.0; Linux-6.18.44-fc-v1045-x86_64-with-glibc2.39.
 
 Each record below also carries its own versions in `results/<test>.json`.
 
@@ -23,6 +24,7 @@ Each record below also carries its own versions in `results/<test>.json`.
 | K2 Half domain against full domain (G20, set abce, tau = 0.5) | **FAIL** | 2026-11-28 19:15:49 | 2566 s |
 | K3 P and Rf symmetry of the six values (G20, tau = 0.5) | **PASS** | 2026-11-28 21:14:40 | 7130 s |
 | G1 CUDA variant on a GPU against the CPU build (G20) | **PASS** | 2026-11-30 13:35:50 | 477 s |
+| P1 run_set.py end to end (7x10 CPU, 3x8 in the CUDA simulator) | **PASS** | 2026-11-30 22:26:21 | 1039 s |
 
 ## U1. Index maps and ghost refresh: PASS
 
@@ -223,3 +225,21 @@ Reported, not scored:
 - device: NVIDIA H100 80GB HBM3, compute capability ComputeCapability(major=9, minor=0)
 - G1.3 wall: CPU 309 s, GPU 5 s (both include compilation)
 - G1.3 GPU seconds per substep, last interval: 2.676e-04
+
+## P1. run_set.py end to end (7x10 CPU, 3x8 in the CUDA simulator): PASS
+
+| # | Check | Value | Bound | Result |
+|---|---|---|---|---|
+| P1.1 | fresh run: exit 0, snapshots at 0.5 and 1 only, no checkpoint, sidecars, run record | ok (exit 0; snapshots ['V_abce_7x10_half_tau0.50.npy', 'V_abce_7x10_half_tau1.00.npy']; checkpoints 0; tau 0.5 steps 14 (expected 14); tau 1 steps 28 (expected 28)) | exact | pass |
+| P1.2 | snapshots at 0.5 and 1 == the direct march | bitwise (tau 0.5: True (max |diff| 0.000e+00); tau 1: True (max |diff| 0.000e+00)) | bitwise | pass |
+| P1.7 | monitor (max increase, counts > 0, > 1e-11, NaN) == numpy recomputation, 4 interval ends | equal (tau 0.25: record (1.1102230246251565e-16, 916, 0, 0), numpy (1.1102230246251565e-16, 916, 0, 0); tau 0.5: record (0.0, 0, 0, 0), numpy (0.0, 0, 0, 0); tau 0.75: record (2.7755575615628914e-17, 36, 0, 0), numpy (2.7755575615628914e-17, 36, 0, 0); tau 1: record (2.7755575615628914e-17, 12, 0, 0), numpy (2.7755575615628914e-17, 12, 0, 0)) | exact | pass |
+| P1.5 | rerun in the finished folder: exit 0, no file added, removed or changed | unchanged (exit 0; ['already complete to tau = 1: /tmp/p1_0gi8y324/p11/run_abce_7x10_half.json (nothing done)']) | exact | pass |
+| P1.4 | restart auto from the tau = 0.5 snapshot: picks it; tau = 1 == P1.1, same steps | bitwise (exit 0; picked True; steps 28 (expected 28)) | bitwise | pass |
+| P1.3 | restart from a checkpoint inside (0.25, 0.5): tau = 1 == P1.1, same steps | bitwise (first run exit 0; 6 checkpoints strictly inside (0.25, 0.5); resumed at step 11; exit 0; steps 28 (expected 28)) | bitwise | pass |
+| P1.6 | NaN planted after substep 5: returns 2, a why=nan checkpoint, no snapshot, segment exit nan; a second run refuses (exit 2) and changes nothing | ok (return 2; nan checkpoints ['ckpt_abce_7x10_half_s0000007.json']; snapshots []; segment exit nan; second run exit 2, folder unchanged True) | exact | pass |
+| P1.8 | GPU path in the CUDA simulator (3x8, tau 0.25) == the same run on the CPU | bitwise (exit gpu 0, cpu 0; device cuda, steps 4 / 4, max |diff| 0.000e+00; wall gpu 576 s, cpu 63 s) | bitwise | pass |
+
+Reported, not scored:
+
+- P1.1 run_set wall: 68 s
+- P1.7 largest increase over an interval (7x10, float64): 1.110e-16
