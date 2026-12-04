@@ -10,6 +10,7 @@ Usage, from anywhere:
     python layer2/stage4/tests/run_tests.py G1         the CUDA variant on a GPU (PACE: pace/g1_gpu.sbatch)
     python layer2/stage4/tests/run_tests.py G2         the float64 build on a GPU (PACE: pace/h200_f64.sbatch)
     python layer2/stage4/tests/run_tests.py P1         run_set.py end to end (CPU and the CUDA simulator, ~15 min)
+    python layer2/stage4/tests/run_tests.py U6         certify6d.py (CPU, ~2 min)
     python layer2/stage4/tests/run_tests.py K5         stability of the six G30 production runs (reads their
                                                        run records; K5G42 the same on G42)
     python layer2/stage4/tests/run_tests.py all        everything above, in this order
@@ -42,6 +43,7 @@ SCRIPTS = {
     'G1': 'test_g1_cuda_gpu.py',
     'G2': 'test_g2_float64_gpu.py',
     'P1': 'test_p1_run_set.py',
+    'U6': 'test_u6_certify.py',
     'K5': 'test_k5_stability.py',
     'K5G42': 'test_k5_stability.py',
 }

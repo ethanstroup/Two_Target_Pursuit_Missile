@@ -1,4 +1,4 @@
-# Layer 2 Stage 4: pre-registered pass criteria, tests U1, U2, U3, U5 (Part 1), U4, K1, K2, K3, C1, G1 (Part 2), G2 (Part 3) and P1, K5 (Part 4)
+# Layer 2 Stage 4: pre-registered pass criteria, tests U1, U2, U3, U5 (Part 1), U4, K1, K2, K3, C1, G1 (Part 2), G2 (Part 3), P1, K5 (Part 4) and U6 (Part 5)
 
 **Written 2026-11-19, before any test in this folder was run.** The criteria below are fixed. A later
 session may tighten one; none is loosened after results are seen. Results go to `RESULTS.md`, written
@@ -407,3 +407,33 @@ at $\tau=2,4,5,6$, wall time and seconds per substep, the GPU, and any restart (
 from the last interval end before the stop to the restart point, which the monitor does not cover).
 
 **K5 passes if every row passes for all six sets.**
+
+---
+
+# Part 5: test U6 (`certify6d.py`)
+
+**Written 2026-12-04, before `certify6d.py` was run on anything, and written to the laptop's repo
+folder before the first run.** Same rules as Parts 1 to 4.
+
+`certify6d.py` turns a 6D value into the classes the acceptance tests read (decisions doc §4, §10;
+Formulation v0.4 §6.2, §8):
+- **Classes at tolerance $\delta$.** Reach sets ($\{a\}$, $\{a,b\}$): IN where $V<-\delta$, OUT where
+  $V>\delta$. Avoid sets (the other four): IN where $V>\delta$, OUT where $V<-\delta$. TIE where
+  $\lvert V\rvert\le\delta$ (the tie-or-graze class).
+- **Shares** are counted over the real nodes of the full grid; ghost rows are excluded. A half-layout
+  array stores $\phi_1$ indices $0,\dots,n_\phi/2$. A stored node with $\phi_1$ index in
+  $1,\dots,n_\phi/2-1$ stands for itself and its $Rf$ image (weight 2); one with $\phi_1$ index $0$ or
+  $n_\phi/2$ has weight 1, since its $Rf$ image is another stored node.
+- **Regions:** `all` (every real node) and `R10` ($R_1\le10$ and $R_2\le10$).
+- **$\delta$ sweep:** $\delta=c\,\Delta R$, $c\in\{0,0.5,1,2\}$; $c=1$ is the tolerance of record.
+
+Grid $7\times10$, float64, in the cloud workspace.
+
+| # | Check | Pass |
+|---|---|---|
+| U6.1 | `classify` against an independent `np.where` chain, both types, on $10^6$ random values plus the values $0$, $\pm\delta$ and $\pm\delta$ one ulp either side, at each $c$ | exact |
+| U6.2 | Weights and regions: the half layout's $\phi_1$ weights sum to $n_\phi$; the weighted count of real nodes is $(n_Rn_\phi^2)^2$ in both layouts; region `R10` counts $(n_{10}n_\phi^2)^2$, with $n_{10}$ the number of real rows at $R\le10$ | exact |
+| U6.3 | Counts on a random half-layout array of both types, every $c$ and region: `certify6d`'s weighted IN, TIE and OUT counts equal a brute-force count over every real node of the full grid, each read through `indexmaps.half_index`. The same for a random full-layout array read directly | exact (integers) |
+| U6.4 | From a file: a half-layout snapshot written by `run_set.py` ($7\times10$, set $\{a,b,c,e\}$, $\tau=0.5$) gives through `certify6d.shares(path)` the same counts as U6.3's function on the array in memory, and the result carries the sidecar's set, grid, $\tau$, layout and step count | exact |
+
+**U6 passes if every row passes.**

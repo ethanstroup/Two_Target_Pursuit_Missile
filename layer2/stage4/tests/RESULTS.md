@@ -7,8 +7,9 @@ was written after its run; see the note there). Dispositions of failing checks (
 Environments:
 
 - U1, U2, U3, U4, U5, C1, K1, K2, K3: Python 3.13.18, numpy 2.5.3, numba 0.68.1, jax 0.11.2, hj_reachability 0.7.0; Linux-6.18.44-fc-v880-x86_64-with-glibc2.39.
-- G1: Python 3.11.18, numpy 2.4.6, numba 0.68.1, jax 0.10.2, hj_reachability 0.7.0; Linux-5.14.0-687.64.1.el9_8.x86_64-x86_64-with-glibc2.34.
+- G1, G2, K5, K5G42: Python 3.11.18, numpy 2.4.6, numba 0.68.1, jax 0.10.2, hj_reachability 0.7.0; Linux-5.14.0-687.64.1.el9_8.x86_64-x86_64-with-glibc2.34.
 - P1: Python 3.13.18, numpy 2.5.3, numba 0.68.1, jax 0.11.2, hj_reachability 0.7.0; Linux-6.18.44-fc-v1045-x86_64-with-glibc2.39.
+- U6: Python 3.13.18, numpy 2.5.3, numba 0.68.1, jax 0.11.2, hj_reachability 0.7.0; Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39.
 
 Each record below also carries its own versions in `results/<test>.json`.
 
@@ -24,7 +25,11 @@ Each record below also carries its own versions in `results/<test>.json`.
 | K2 Half domain against full domain (G20, set abce, tau = 0.5) | **FAIL** | 2026-11-28 19:15:49 | 2566 s |
 | K3 P and Rf symmetry of the six values (G20, tau = 0.5) | **PASS** | 2026-11-28 21:14:40 | 7130 s |
 | G1 CUDA variant on a GPU against the CPU build (G20) | **PASS** | 2026-11-30 13:35:50 | 477 s |
+| G2 float64 build on a GPU (G20) | **PASS** | 2026-11-30 21:11:51 | 918 s |
 | P1 run_set.py end to end (7x10 CPU, 3x8 in the CUDA simulator) | **PASS** | 2026-11-30 22:26:21 | 1039 s |
+| U6 certify6d.py: classes, weights, counts (7x10, float64) | **PASS** | 2026-12-04 10:57:51 | 71 s |
+| K5 Stability of the six production solves (G30, float64, half domain, tau = 6) | **PASS** | 2026-12-01 21:32:31 | 4 s |
+| K5G42 Stability of the six production solves (G42, float64, half domain, tau = 6) | **PASS** | 2026-12-04 10:47:08 | 11 s |
 
 ## U1. Index maps and ghost refresh: PASS
 
@@ -226,6 +231,37 @@ Reported, not scored:
 - G1.3 wall: CPU 309 s, GPU 5 s (both include compilation)
 - G1.3 GPU seconds per substep, last interval: 2.676e-04
 
+## G2. float64 build on a GPU (G20): PASS
+
+| # | Check | Value | Bound | Result |
+|---|---|---|---|---|
+| G2.1 | one RK3 step of set abce, float64, GPU vs CPU, full and half layouts | 1.776e-15 (full: 1.776e-15, 0.111 s per substep; half: 1.776e-15, 0.074 s per substep) | 1e-12 absolute | pass |
+| G2.2 | CUDA ghost refresh kernels == ghosts.py, float64, both layouts | bitwise (full True; half True) | bitwise | pass |
+| G2.3 | K1's 6D march to tau = 0.5, float64, GPU vs CPU: max |diff|; certified-class differences | 7.772e-15 (class differences 0; wall CPU 299 s, GPU 7 s) | 1e-10 absolute; 0 class differences | pass |
+| G2.4 | K2 on the GPU, float64, set abce to tau = 2: max |V_half - V_full|, every stored node and interval end; certified-class differences at the end | 1.204e-12 (class differences 0) | 1e-10 absolute; 0 class differences | pass |
+| G2.5 | K3 on the GPU, float64, six sets to tau = 2: P and Rf asymmetry, worst set and interval end | 9.139e-13 (P 9.139e-13, Rf 6.176e-13; a P 1.7e-13 Rf 3.1e-13, ac P 2.9e-13 Rf 4.2e-13, ab P 2.8e-13 Rf 2.0e-13, abc P 9.1e-13 Rf 5.1e-13, abce P 1.9e-13 Rf 5.7e-13, abcde P 2.1e-13 Rf 6.2e-13) | 1e-10 absolute | pass |
+| G2.6 | no NaN in any solve at any interval end | 0 | exact (0) | pass |
+
+Reported, not scored:
+
+- device: NVIDIA H200, compute capability ComputeCapability(major=9, minor=0)
+- G2.4 full solve: 296 substeps, 37 s, 0.111 s per substep (last interval)
+- G2.4 half solve: 296 substeps, 24 s, 0.073 s per substep (last interval)
+- G2.4 tau = 0.25: max |V_half - V_full| = 1.132e-14
+- G2.4 tau = 0.50: max |V_half - V_full| = 4.374e-14
+- G2.4 tau = 0.75: max |V_half - V_full| = 1.185e-13
+- G2.4 tau = 1.00: max |V_half - V_full| = 7.239e-14
+- G2.4 tau = 1.25: max |V_half - V_full| = 2.434e-13
+- G2.4 tau = 1.50: max |V_half - V_full| = 4.329e-13
+- G2.4 tau = 1.75: max |V_half - V_full| = 4.359e-13
+- G2.4 tau = 2.00: max |V_half - V_full| = 1.204e-12
+- G2.5 a (I, reach): tau 0.25 P 7.105e-15 Rf 7.105e-15; tau 0.50 P 1.088e-14 Rf 2.065e-14; tau 0.75 P 1.865e-14 Rf 4.907e-14; tau 1.00 P 4.041e-14 Rf 1.446e-13; tau 1.25 P 8.860e-14 Rf 3.060e-13; tau 1.50 P 1.190e-13 Rf 1.601e-13; tau 1.75 P 1.368e-13 Rf 2.069e-13; tau 2.00 P 1.710e-13 Rf 2.207e-13; 296 substeps, 57 s
+- G2.5 ac (I, avoid): tau 0.25 P 4.885e-15 Rf 7.994e-15; tau 0.50 P 8.882e-15 Rf 2.043e-14; tau 0.75 P 1.266e-14 Rf 2.598e-14; tau 1.00 P 2.065e-14 Rf 5.329e-14; tau 1.25 P 3.003e-14 Rf 8.571e-14; tau 1.50 P 7.772e-14 Rf 1.213e-13; tau 1.75 P 1.362e-13 Rf 2.331e-13; tau 2.00 P 2.920e-13 Rf 4.249e-13; 296 substeps, 58 s
+- G2.5 ab (II, reach): tau 0.25 P 5.329e-15 Rf 1.066e-14; tau 0.50 P 1.021e-14 Rf 2.376e-14; tau 0.75 P 2.198e-14 Rf 1.044e-13; tau 1.00 P 3.375e-14 Rf 8.527e-14; tau 1.25 P 5.485e-14 Rf 7.994e-14; tau 1.50 P 1.019e-13 Rf 1.283e-13; tau 1.75 P 2.116e-13 Rf 1.956e-13; tau 2.00 P 2.756e-13 Rf 1.950e-13; 296 substeps, 57 s
+- G2.5 abc (II, avoid): tau 0.25 P 4.441e-15 Rf 9.104e-15; tau 0.50 P 8.438e-15 Rf 1.199e-14; tau 0.75 P 1.243e-14 Rf 1.976e-14; tau 1.00 P 3.153e-14 Rf 4.735e-14; tau 1.25 P 4.752e-14 Rf 8.371e-14; tau 1.50 P 1.033e-13 Rf 1.299e-13; tau 1.75 P 3.486e-13 Rf 2.542e-13; tau 2.00 P 9.139e-13 Rf 5.056e-13; 296 substeps, 57 s
+- G2.5 abce (IV, avoid): tau 0.25 P 4.219e-15 Rf 1.132e-14; tau 0.50 P 2.087e-14 Rf 4.308e-14; tau 0.75 P 1.579e-13 Rf 1.243e-13; tau 1.00 P 9.548e-14 Rf 7.905e-14; tau 1.25 P 6.639e-14 Rf 1.616e-13; tau 1.50 P 1.597e-13 Rf 2.796e-13; tau 1.75 P 1.894e-13 Rf 3.193e-13; tau 2.00 P 1.769e-13 Rf 5.669e-13; 296 substeps, 55 s
+- G2.5 abcde (V, avoid): tau 0.25 P 4.885e-15 Rf 1.066e-14; tau 0.50 P 1.044e-14 Rf 3.486e-14; tau 0.75 P 2.753e-14 Rf 8.482e-14; tau 1.00 P 4.730e-14 Rf 1.135e-13; tau 1.25 P 5.551e-14 Rf 1.732e-13; tau 1.50 P 2.084e-13 Rf 2.831e-13; tau 1.75 P 1.283e-13 Rf 3.590e-13; tau 2.00 P 1.814e-13 Rf 6.176e-13; 296 substeps, 59 s
+
 ## P1. run_set.py end to end (7x10 CPU, 3x8 in the CUDA simulator): PASS
 
 | # | Check | Value | Bound | Result |
@@ -243,3 +279,70 @@ Reported, not scored:
 
 - P1.1 run_set wall: 68 s
 - P1.7 largest increase over an interval (7x10, float64): 1.110e-16
+
+## U6. certify6d.py: classes, weights, counts (7x10, float64): PASS
+
+| # | Check | Value | Bound | Result |
+|---|---|---|---|---|
+| U6.1 | classify == np.where chain, both types, every c, edges at 0 and +-delta (+-1 ulp) | equal (8000056 values) | exact | pass |
+| U6.2 | half phi_1 weights sum to n_phi; real-node totals in both layouts, regions all and R10 | ok (weights [1, 2, 2, 2, 2, 1] (sum 10); totals full (490000, 250000), half (490000, 250000); expected (490000, 250000) with n10 = 5) | exact | pass |
+| U6.3 | weighted IN/TIE/OUT counts == brute force over every full-grid real node (half via half_index, and full), both types, every c, both regions | equal (32 comparisons) | exact | pass |
+| U6.4 | shares(path) of a run_set snapshot == count_classes on the array; sidecar identity carried | equal (run_set exit 0; counts equal True; identity True; at c = 1: IN 0.7054, TIE 0.2946, OUT 0.0000) | exact | pass |
+
+## K5. Stability of the six production solves (G30, float64, half domain, tau = 6): PASS
+
+| # | Check | Value | Bound | Result |
+|---|---|---|---|---|
+| K5.1 | six runs complete to tau = 6 (float64, half, monitor on), 24 interval ends, no NaN | ok (a: ok (complete True, 24 interval ends, NaN 0 / 0); ac: ok (complete True, 24 interval ends, NaN 0 / 0); ab: ok (complete True, 24 interval ends, NaN 0 / 0); abc: ok (complete True, 24 interval ends, NaN 0 / 0); abce: ok (complete True, 24 interval ends, NaN 0 / 0); abcde: ok (complete True, 24 interval ends, NaN 0 / 0)) | exact | pass |
+| K5.2 | V nonincreasing: max over sets and interval ends of max (V(tau_k) - V(tau_k-1)) | 1.110e-16 (a 1.11e-16; ac 1.11e-16; ab 1.11e-16; abc 1.11e-16; abce 1.11e-16; abcde 1.11e-16) | 1e-11 absolute | pass |
+| K5.3 | snapshots at tau = 2, 4, 5, 6 with correct sidecars, six sets | ok (all 24 present) | exact | pass |
+
+Reported, not scored:
+
+- a: largest increase 1.110e-16; most nodes with an increase > 0 in one interval: 4359078 of 499392000
+- a: min V / max V at tau 2, 4, 5, 6: -0.8747 / +9.0000, -0.8747 / +9.0000, -0.8747 / +9.0000, -0.8747 / +9.0000
+- a: 1 segment(s); GPU NVIDIA H200; median 0.488 s per substep; wall 1313 s
+- ac: largest increase 1.110e-16; most nodes with an increase > 0 in one interval: 3037714 of 499392000
+- ac: min V / max V at tau 2, 4, 5, 6: -0.8746 / +9.0000, -0.8746 / +9.0000, -0.8746 / +9.0000, -0.8746 / +9.0000
+- ac: 1 segment(s); GPU NVIDIA H200; median 0.781 s per substep; wall 2033 s
+- ab: largest increase 1.110e-16; most nodes with an increase > 0 in one interval: 4421371 of 499392000
+- ab: min V / max V at tau 2, 4, 5, 6: -0.8693 / +9.0000, -0.8693 / +9.0000, -0.8693 / +9.0000, -0.8693 / +9.0000
+- ab: 1 segment(s); GPU NVIDIA H200; median 0.486 s per substep; wall 933 s
+- abc: largest increase 1.110e-16; most nodes with an increase > 0 in one interval: 2951617 of 499392000
+- abc: min V / max V at tau 2, 4, 5, 6: -0.8654 / +9.0000, -0.8654 / +9.0000, -0.8654 / +9.0000, -0.8654 / +9.0000
+- abc: 1 segment(s); GPU NVIDIA H200; median 0.490 s per substep; wall 1167 s
+- abce: largest increase 1.110e-16; most nodes with an increase > 0 in one interval: 372056 of 499392000
+- abce: min V / max V at tau 2, 4, 5, 6: -0.8009 / +9.0000, -0.8009 / +9.0000, -0.8009 / +9.0000, -0.8009 / +9.0000
+- abce: 1 segment(s); GPU NVIDIA H200; median 0.496 s per substep; wall 1041 s
+- abcde: largest increase 1.110e-16; most nodes with an increase > 0 in one interval: 316428 of 499392000
+- abcde: min V / max V at tau 2, 4, 5, 6: -0.8009 / +9.0000, -0.8009 / +9.0000, -0.8009 / +9.0000, -0.8009 / +9.0000
+- abcde: 1 segment(s); GPU NVIDIA H200; median 0.496 s per substep; wall 1124 s
+
+## K5G42. Stability of the six production solves (G42, float64, half domain, tau = 6): PASS
+
+| # | Check | Value | Bound | Result |
+|---|---|---|---|---|
+| K5.1 | six runs complete to tau = 6 (float64, half, monitor on), 24 interval ends, no NaN | ok (a: ok (complete True, 24 interval ends, NaN 0 / 0); ac: ok (complete True, 24 interval ends, NaN 0 / 0); ab: ok (complete True, 24 interval ends, NaN 0 / 0); abc: ok (complete True, 24 interval ends, NaN 0 / 0); abce: ok (complete True, 24 interval ends, NaN 0 / 0); abcde: ok (complete True, 24 interval ends, NaN 0 / 0)) | exact | pass |
+| K5.2 | V nonincreasing: max over sets and interval ends of max (V(tau_k) - V(tau_k-1)) | 1.110e-16 (a 1.11e-16; ac 1.11e-16; ab 1.11e-16; abc 1.11e-16; abce 1.11e-16; abcde 1.11e-16) | 1e-11 absolute | pass |
+| K5.3 | snapshots at tau = 2, 4, 5, 6 with correct sidecars, six sets | ok (all 24 present) | exact | pass |
+
+Reported, not scored:
+
+- a: largest increase 1.110e-16; most nodes with an increase > 0 in one interval: 31641031 of 3155556096
+- a: min V / max V at tau 2, 4, 5, 6: -0.8468 / +9.0000, -0.8468 / +9.0000, -0.8468 / +9.0000, -0.8468 / +9.0000
+- a: 1 segment(s); GPU NVIDIA H200; median 3.024 s per substep; wall 9906 s
+- ac: largest increase 1.110e-16; most nodes with an increase > 0 in one interval: 19939257 of 3155556096
+- ac: min V / max V at tau 2, 4, 5, 6: -0.8442 / +9.0000, -0.8442 / +9.0000, -0.8442 / +9.0000, -0.8442 / +9.0000
+- ac: 1 segment(s); GPU NVIDIA H200; median 3.043 s per substep; wall 25363 s
+- ab: largest increase 1.110e-16; most nodes with an increase > 0 in one interval: 32186523 of 3155556096
+- ab: min V / max V at tau 2, 4, 5, 6: -0.8459 / +9.0000, -0.8459 / +9.0000, -0.8459 / +9.0000, -0.8459 / +9.0000
+- ab: 1 segment(s); GPU NVIDIA H200; median 3.019 s per substep; wall 10735 s
+- abc: largest increase 1.110e-16; most nodes with an increase > 0 in one interval: 29643953 of 3155556096
+- abc: min V / max V at tau 2, 4, 5, 6: -0.8431 / +9.0000, -0.8431 / +9.0000, -0.8431 / +9.0000, -0.8431 / +9.0000
+- abc: 1 segment(s); GPU NVIDIA H200; median 3.047 s per substep; wall 10658 s
+- abce: largest increase 1.110e-16; most nodes with an increase > 0 in one interval: 2270422 of 3155556096
+- abce: min V / max V at tau 2, 4, 5, 6: -0.8012 / +9.0000, -0.8012 / +9.0000, -0.8012 / +9.0000, -0.8012 / +9.0000
+- abce: 1 segment(s); GPU NVIDIA H200; median 3.122 s per substep; wall 10289 s
+- abcde: largest increase 1.110e-16; most nodes with an increase > 0 in one interval: 2576331 of 3155556096
+- abcde: min V / max V at tau 2, 4, 5, 6: -0.8012 / +9.0000, -0.8012 / +9.0000, -0.8012 / +9.0000, -0.8012 / +9.0000
+- abcde: 1 segment(s); GPU NVIDIA H200; median 3.123 s per substep; wall 10264 s

@@ -4,7 +4,7 @@
 #SBATCH -q inferno
 #SBATCH -p gpu-h200
 #SBATCH --gres=gpu:h200:1
-#SBATCH -N1 -c16 --mem=192G
+#SBATCH -N1 -c8 --mem=128G
 #SBATCH -t 01:30:00
 #SBATCH -o logs/%x-%j.out
 # Float64 on an H200 (decisions doc section 9, "Precision and grids"), one job:
@@ -12,6 +12,7 @@
 #      build, and K2 and K3 repeated on the GPU in float64 to tau = 2.  About 30 min.
 #   2. benchmark, float64, half domain, set {a}: G30 and G42 (G42 holds 4 arrays of 25 GB on the card,
 #      101 GB, so it needs the H200; the host builds 2 of them first, about 51 GB).  About 10 min.
+# gpu-h200 allows at most 8 CPUs per GPU (sbatch refuses -c16, 2026-11-30).
 # First job on the H200 nodes (RHEL 9), so it also shows whether s4 runs there.  inferno, not embers:
 # it may pass the one-hour preemption point (cost about $1).  Needs the M5 field in $AE8900_M5_OUT.
 set -eo pipefail
