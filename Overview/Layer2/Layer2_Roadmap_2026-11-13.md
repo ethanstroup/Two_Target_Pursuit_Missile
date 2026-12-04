@@ -1,10 +1,10 @@
 # Layer 2 — Roadmap: stages, timeline, expected results
 
-**AE 8900 · 2026-11-13, revised 2026-11-16, 2026-11-19 and 2026-11-27 · Ethan Stroup**
+**AE 8900 · 2026-11-13, revised 2026-11-16, 2026-11-19, 2026-11-27 and 2026-11-30 · Ethan Stroup**
 **Purpose:** a plain-language map of how Layer 2 (the 2v1 game) gets solved, in what order, and what each stage should produce.
 **Parents:** `Overview/Layer2/Layer2_Formulation_2026-11-17.md` (v0.4), `Overview/Layer2/Layer2_StateReduction_2026-11-05.md`, `Layer2_ProofCheck_PairwiseBounds_2026-11-16.md` (project note, not in the repo), `Layer2_FablePromptPack_2026-11-11.md` (project note, not in the repo).
 **Dates are proposed.** Adjust them to the report deadline.
-**Revised 2026-11-16:** Stage 0 closed; reporting convention decided; Stage 1's rule table and prerequisites updated after the referee check of the pairwise bounds. Later the same day: Stage 1 team rows built and checked (`Overview/Layer2/Layer2_Stage1_2026-11-16.md`); prerequisites and the Stage 2 doctrine-region item updated to match. **2026-11-19:** horizon-12 field and $\mathcal{l}_1$ tube run on PACE; T4 proved at $\tau=6$; bandit row B1 built and checked; Stage 1 statuses updated (`Overview/Layer2/Layer2_Stage1_2026-11-16.md`). Later the same day: B2 and B3 decided, coded and computed; Stage 1's gate met on the coarse grid; every solve except the 6D ones moves off PACE to Ethan's machines. **2026-11-27:** fine-grid pass done (team rows on $201\times204$); Stage 1 closed.
+**Revised 2026-11-16:** Stage 0 closed; reporting convention decided; Stage 1's rule table and prerequisites updated after the referee check of the pairwise bounds. Later the same day: Stage 1 team rows built and checked (`Overview/Layer2/Layer2_Stage1_2026-11-16.md`); prerequisites and the Stage 2 doctrine-region item updated to match. **2026-11-19:** horizon-12 field and $\mathcal{l}_1$ tube run on PACE; T4 proved at $\tau=6$; bandit row B1 built and checked; Stage 1 statuses updated (`Overview/Layer2/Layer2_Stage1_2026-11-16.md`). Later the same day: B2 and B3 decided, coded and computed; Stage 1's gate met on the coarse grid; every solve except the 6D ones moves off PACE to Ethan's machines. **2026-11-27:** fine-grid pass done (team rows on $201\times204$); Stage 1 closed. **2026-11-30:** Stage 2 closed (`Overview/Layer2/Layer2_Stage2_2026-11-30.md`); §5 records what replaced the static clustering test. Later the same day: Stage 3 decisions taken and criteria pre-registered (`Overview/Layer2/Layer2_Stage3_Criteria_2026-11-30.md`); §6, §9 and §10 updated. Then: Stage 3 made self-contained (it builds only on Stages 1 and 2); its tests on the 6D solve moved to `Overview/Layer2/Layer2_Stage4_Predictions_2026-11-30.md`, listed in §7. Last: Stage 3 closed on its own checks (`Overview/Layer2/Layer2_Stage3_2026-11-30.md`); §2, §6, §9 and §10 updated.
 
 ---
 
@@ -30,8 +30,8 @@ Two attackers $A_1$, $A_2$ fight one bandit $B$. The 6D state is two copies of t
 |---|---|---|---|---|
 | 0 | Fix the formulation (Fable prompts 1b–7) | Nov 13–16 | Fable sessions | **done:** Formulation v0.3.1 |
 | 1 | Bounds from 3D Layer 1 results | Nov 16–27 | laptop and lab computer (PACE is for 6D only, decided Nov 19) | **done Nov 27:** bound rules coded and spot-checked by simulation, met on the coarse grid Nov 19 (team rows T1–T6, bandit rows B1–B3, 0 failures in 23,656 certified runs); team rows repeated on $201\times204$ Nov 27 (0 failures in 18,000 more; shares agree with the coarse grid to 0.08 points at equal $\delta$) |
-| 2 | Measure the gap | Nov 21–25 | laptop | gap table and gap location |
-| 3 | 3D slices and analytic results | Nov 24–Dec 1 | laptop | slice figures; $2\beta$ result attempted |
+| 2 | Measure the gap | Nov 27–30 | laptop | **done Nov 30:** criteria pre-registered Nov 28; gap table on $10^6$ states ($\{a,b\}$ $81.8\,\%$ unknown at $\tau=6$), gap location, every check passed, hold test passed |
+| 3 | 3D slices and analytic results | Nov 24–Dec 1 | laptop | **done Nov 30:** criteria pre-registered the same day; every check passed; slice figures; $2\beta$ answered analytically; row B4 trims the $\{a,b\}$ gap to $72.1\,\%$. LR1 and LR2 await a checking session |
 | 4 | 6D solves on PACE | Nov 30–Dec 7 | PACE | coarse solve agrees with the bounds |
 | 5 | Write-up | Dec 7 onward | — | Layer 2 report section |
 
@@ -105,7 +105,9 @@ Stages 2 and 3 overlap on purpose: slices can start as soon as Stage 1's lookups
 
 **Limit.** The bounds miss wins that exist only because the bandit has one nose. Those states are labeled unknown, never lost. They are the target of Stages 2–4.
 
-## 5. Stage 2 — Measure the gap (Nov 21–25)
+## 5. Stage 2 — Measure the gap (Nov 27–30) — done
+
+**Done 2026-11-30** (`Overview/Layer2/Layer2_Stage2_2026-11-30.md`, criteria `Overview/Layer2/Layer2_Stage2_Criteria_2026-11-28.md`). On $10^6$ states at $\tau=6$ the reach sets are $82\,\%$ unknown, the avoid sets under $0.6\,\%$. The gap is everything outside close range, with no further static structure. The seed band is $1.3\,\%$ of it. Against a bandit that holds the binding margin, $\tilde V$ fell only in the seed band (hold test, passed), which is evidence for BanditBounds' Proposition 5 on this grid. The plan below is kept as written; the bullets marked *Outcome* say what happened.
 
 **Idea.** Run Stage 1 on a large random sample and find how much is undecided and where.
 
@@ -119,10 +121,28 @@ Stages 2 and 3 overlap on purpose: slices can start as soon as Stage 1's lookups
 - **Table:** % in, % out, % gap and % tie-or-graze for each of the six sets. The gap column is an upper bound: it holds every state no pairwise bound decides, including states a non-pairwise bound could.
 - **Location of the gap:** histograms by range, by $\Delta$, and by opposite demand.
 - **A test of where cooperation starts** (StateReduction §4.5): gap states should cluster near the seed set, where the two pairs pull the bandit in opposite directions with little slack. Gap states elsewhere mean weak outer bounds or a bug. The seed criterion itself is not yet checked.
+  *Outcome:* replaced before any run (criteria D4). The $\{a,b\}$ gap is almost all of $\{\tilde V>\delta\}$ by construction, and BanditBounds' theorems are about plays, not starting states, so static clustering is neither testable nor predicted; gap states away from the seeds do not indicate a bug. The pre-registered tests are the hold test (passed) and a Stage 4 enrichment test (scored on G42).
 - ~~**Inner bound on the doctrine region**~~: not available from the pairwise bounds. A T1 certificate for $\{a,b\}$ and a T2 certificate for $\{a,c\}$ always make T5 fire, so the state is certified in $\{a\}$, and "certified in $\{a,b\}$ and $\{a,c\}$ but not $\{a\}$" is empty by construction (`Overview/Layer2/Layer2_Stage1_2026-11-16.md` §1). The doctrine region lies entirely in the gap and is first measured in Stage 4.
 - **Decision:** a small, localized gap leads to a targeted Stage 4 solve. A large gap is itself a result, showing that the bandit's single nose matters broadly.
+  *Outcome:* the gap is large and not localized, so no targeted fine solve is justified by location; the dense G42 plan stands. The gap is an upper bound, so its size does not show by itself that the single nose matters broadly. The hold test suggests that cooperation is a small part of it: against the holding bandit the fixed team laws killed from gap starts on $1.2\,\%$ of runs, against $17\,\%$ for bandits that don't hold.
 
-## 6. Stage 3 — 3D slices and analytic results (Nov 24–Dec 1)
+## 6. Stage 3 — 3D slices and analytic results (Nov 24–Dec 1) — done
+
+**Done 2026-11-30** (`Overview/Layer2/Layer2_Stage3_2026-11-30.md`, criteria `Overview/Layer2/Layer2_Stage3_Criteria_2026-11-30.md`). Every pre-registered check passed. The two escape lemmas, LR1 and LR2, still need a checking session; until then row B4 and the trimmed gap are provisional.
+
+*Decisions (Ethan, 2026-11-30):*
+- all four items below are in scope;
+- Stage 2's $G_{ab}$ stays the gap of record, and the gap trimmed by a new bandit row is reported alongside it;
+- no seventh 6D set for $2\beta$;
+- Stage 3 is self-contained: it builds only on Stages 1 and 2 and closes on its own checks. Its predictions about the 6D value are tested in Stage 4 (`Overview/Layer2/Layer2_Stage4_Predictions_2026-11-30.md`).
+
+*New since the plan below.* LR1 and LR2 are argued and pass every Stage 3 check; no checking session has reviewed them.
+- **Escape from one opponent (LR1).** A player escapes one opponent, open loop and at every horizon, beyond $R=\bar R_0+(\pi-|\chi|)-\sin|\chi|$, where $\chi$ is its own angle. With the tolerance this is at most $9.55$. It replaces F7.7's $12.4$. With the escape direction optimized, the worst case is $9.34$.
+- **The bandit escapes both attackers** (LR2, row B4). This is the first bandit row with no horizon condition. It cuts the $\{a,b\}$ gap from $81.8\,\%$ to $72.1\,\%$ at $\tau=6$, only at $\min R>6.41$ and $|\Delta|<115°$, and removes $32\,\%$ of the far gap.
+- **$2\beta$ is a Thales condition.** $|\Delta|>2\beta$ means the bandit is inside the circle with diameter $A_1A_2$. Formation flight holds that trivially.
+- **The mirror formation.** There the pairwise value has a ridge, so the bandit flies straight between the attackers. StateReduction §2.1's two cases become three. On the slice, $63\,\%$ of the gap left by B4 is seed; the stacked set has no seeds and the same labels.
+
+The plan below is kept as written.
 
 **Idea.** Two 3D slices of the 6D space carry the key decisions, and they can be studied at Layer 1 resolution.
 
@@ -134,12 +154,17 @@ Stages 2 and 3 overlap on purpose: slices can start as soon as Stage 1's lookups
 **Analytic candidates.**
 - **The $2\beta$ question:** can the team keep $|\Delta|>2\beta$, so the bandit cannot cover both attackers? No player controls $\Delta$ directly, which makes this a natural barrier question. It is the leading analytic result.
 - **Long-range draw:** an analytic guaranteed draw beyond about $R\approx12.4$ (cold review F7.7). This replaces the extrapolated C2 at long range.
+  *Outcome:* beyond $R=9.55$ (LR1), and the M5 fields agree at every node where it certifies. It replaces C2 at long range once LR1 is checked.
 
 **Expected results.**
 - Slice figures.
+  *Outcome:* the mirror slice at eight ranges, and the B4 region by range and separation.
 - On the mirror formation: does the bandit fly straight between the attackers (singular) or pick one with equal payoff (dispersal)? This is the prediction of StateReduction §2.1.
+  *Outcome:* by the symmetry there are three cases (ridge, smooth, valley), and the pairwise value predicts straight flight. The test needs the 6D value: Stage 4's M1 and M2.
 - A first look at the cooperation effect on the stacked set.
+  *Outcome:* no seeds there, so cooperation from a stacked start needs the attackers to split first. Stage 4's S1 compares it with the mirror formation.
 - A $2\beta$ result, or a precise statement of why it is open.
+  *Outcome:* answered analytically. $|\Delta|>2\beta$ is a Thales condition, formation flight holds it trivially, and at long range $\Delta$ decides whether the bandit can run from both attackers. The 6D set from which the team holds it is not solved (decision above).
 
 ## 7. Stage 4 — 6D solves on PACE (Nov 30–Dec 7)
 
@@ -154,7 +179,7 @@ Stages 2 and 3 overlap on purpose: slices can start as soon as Stage 1's lookups
 **Steps.**
 1. Benchmark a few steps at $31^6$ before requesting large allocations.
 2. **Coarse cross-check:** solve the six sets with the signed values of Formulation §6.2 at $41^6$ and $51^6$. This is a check on the bounds, not the final answer: $51$ points over $2\pi$ gives about 6 cells across the $45^\circ$ boresight.
-3. **Targeted fine solve, if Stage 2 justifies it:** solve only inside the gap, at near-Layer 1 resolution, with the Stage 1 bounds as boundary data.
+3. **Targeted fine solve, if Stage 2 justifies it:** solve only inside the gap, at near-Layer 1 resolution, with the Stage 1 bounds as boundary data. *Stage 2 (Nov 30): not justified by location; the gap covers all medium and long range.*
 4. Convergence in $\tau$: confirm that the sets stop changing as the horizon grows.
 
 **Acceptance tests (Formulation §8).**
@@ -162,6 +187,7 @@ Stages 2 and 3 overlap on purpose: slices can start as soon as Stage 1's lookups
 - Nesting: $\{a\}\subset\{a,b\}\subset\{a,b,c\}\subset\{a,b,c,e\}\subset\{a,b,c,d,e\}$ and $\{a\}\subset\{a,c\}\subset\{a,b,c\}$.
 - Symmetry under the attacker swap and reflection.
 - The Stage 1 bounds hold as inclusions.
+- Pre-registered predictions from earlier stages: Stage 2's E1–E3 (`Overview/Layer2/Layer2_Stage2_Criteria_2026-11-28.md` §6) and Stage 3's M1, M2, S1, E4a, E4b (`Overview/Layer2/Layer2_Stage4_Predictions_2026-11-30.md`).
 - Guarantee and converse simulations, as in M5 checks 11 and 13.
 - Volume of the zero band on two grids.
 
@@ -197,16 +223,17 @@ Leave internal sanity checks out of the paper, as with Layer 1.
 | Cooperation region | Stage 2 (upper bound) | Stage 4 |
 | Doctrine region | Stage 4 (pairwise bounds certify none of it) | Stage 4 |
 | Bandit's decision structure | Stage 3 | Stage 4 |
-| $2\beta$ separation | Stage 3 | — |
+| $2\beta$ separation | Stage 3 (analytic) | — |
+| Long-range escape (one opponent; the bandit from both, row B4) | Stage 3 | after a checking session |
 
 ## 10. Risks
 
 | Risk | Effect | Mitigation |
 |---|---|---|
-| Large gap | Stage 1 alone says little | the gap size is itself a result; Stage 4 targeted solve |
+| Large gap | Stage 1 alone says little | the gap size is itself a result; Stage 4 targeted solve. Stage 2 (Nov 30): $82\,\%$ for the reach sets and not localized, so Stage 4 stays dense at G42. Stage 3 (Nov 30): row B4 trims it to $72\,\%$, pending a check of LR2 |
 | Weak bandit-side bounds | the gap is overestimated | all three tubes computed (Nov 19): the avoid sets are decided to 0.6 %; the reach sets' 82 % gap is structural (Stage 1 record §5) |
 | Zero-band noise (ties, grazing) | wrong signs on grids | tie-or-graze class; tolerance sweep in $\delta$; two grids (Nov 27): the band halves with the cell, and at equal $\delta$ the shares agree to 0.08 points |
 | Sign sets still moving between horizon 6 and 12 | T4 needs the longer field, not the delivered one | settled on the coarse grid 2026-11-17: no certified sign change; T4 reads the horizon-12 field |
 | Longer horizon needed | bigger grids and more time | convergence check in $\tau$ |
-| Continuation states off the Layer 1 grid | no field to look up | label unknown; extend the grid past $R=12$; analytic long-range draw |
+| Continuation states off the Layer 1 grid | no field to look up | label unknown; extend the grid past $R=12$; analytic long-range draw. Stage 3 (Nov 30): every pair state beyond $R=9.55$ is a certified draw (argued; passes every Stage 3 check; awaiting a checking session) |
 | Coarse 6D resolution | features lost near the boresight | treat as a cross-check only; two resolutions |
