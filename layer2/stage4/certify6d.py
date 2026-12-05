@@ -14,9 +14,17 @@ DELTA SWEEP: delta = c * dR, c in DELTA_CELLS = (0, 0.5, 1, 2); c = 1 is the tol
 
     python certify6d.py --grid G42                      all six sets at tau 2, 4, 5, 6
     python certify6d.py --grid G30 --sets ab ac --taus 6
-reads the snapshots in config.out_dir(grid, set), writes certify_<grid>.json in $AE8900_STAGE4_OUT
-(or --out) and prints the shares.  Reads each snapshot memory-mapped, one R_1 row at a time:
-about 0.6 GB of memory per row at G42 in float64.
+reads the snapshots in config.out_dir(grid, set) and prints the shares.  Each snapshot is read one
+R_1 row at a time, each row with one sequential read (snapread.py; 0.57 GB per row at G42 in
+float64); memory-mapped reads ran at 8-48 MB/s on PACE scratch.
+
+OUTPUT, in $AE8900_STAGE4_OUT (or --out).  While it runs, certify_<grid>.<job>.part.json holds the
+snapshots done so far (<job> is $SLURM_JOB_ID, else pid<process id>), rewritten after each one.
+When the run completes, its results are merged into certify_<grid>.json: an entry with the same
+(set, tau, layout) is replaced, every other entry is kept, and the progress file is removed.  So a
+rerun, or a run of a few snapshots (--sets ab ac --taus 9,12), refreshes or extends the file and
+never shrinks it, and a run that is killed leaves certify_<grid>.json as it was.  Each result
+carries the seconds of its snapshot and of the reads alone (read_s, read_GB).
 """
 
 import argparse
@@ -31,6 +39,7 @@ import config as CFG
 import grid6d as G6
 import io6d
 import march as MA
+import snapread as SR
 
 IN, TIE, OUT = 1, 0, -1
 CLASS_NAMES = {IN: 'IN', TIE: 'TIE', OUT: 'OUT'}
@@ -86,7 +95,7 @@ def stored_shape(g, layout):
 def count_classes(V, kind, deltas, g, layout, regions=('all', 'R10')):
     """{region: {delta: {'IN': n, 'TIE': n, 'OUT': n}}}, weighted counts over full-grid real nodes.
 
-    V is the stored array (full or half layout, in memory or memory-mapped); read one R_1 row at a time."""
+    V is the stored array (full or half layout), in memory or a snapread.Snapshot; read one R_1 row at a time."""
     if tuple(V.shape) != tuple(stored_shape(g, layout)):
         raise ValueError('V has shape %s, a %s layout of %s needs %s' % (V.shape, layout, g, stored_shape(g, layout)))
     w = phi1_weights(g.n_phi, layout)
@@ -96,7 +105,7 @@ def count_classes(V, kind, deltas, g, layout, regions=('all', 'R10')):
     acc = {r: {d: np.zeros(2, np.int64) for d in deltas} for r in regions}    # weighted (#W > d, #W < -d)
     total = {r: 0 for r in regions}
     for a1 in union:                                                # each R_1 row is read once
-        W = sign * np.asarray(V[a1][:, :, union], dtype=np.float64)   # (k1, l1, a2, k2, l2)
+        W = sign * np.asarray(SR.read_row(V, a1)[:, :, union], dtype=np.float64)   # (k1, l1, a2, k2, l2)
         if np.isnan(W).any():
             raise ValueError('NaN in V at R_1 row %d' % a1)
         for r in regions:
@@ -120,14 +129,14 @@ def count_classes(V, kind, deltas, g, layout, regions=('all', 'R10')):
 def shares(path, delta_cells=DELTA_CELLS, regions=('all', 'R10')):
     """Counts and shares for one snapshot file (io6d format), with its sidecar's identity."""
     side = io6d.sidecar(path)
-    V = np.load(path, mmap_mode='r', allow_pickle=False)
+    V = SR.Snapshot(path)
     g = G6.make((int(side['n_R']), int(side['n_phi'])), dtype=V.dtype)
     kind = kind_of(side['set'])
     deltas = [c * g.dR64 for c in delta_cells]
     counts = count_classes(V, kind, deltas, g, side['layout'], regions)
     res = dict(path=os.path.abspath(path), set=side['set'], type=kind, grid=side['grid'], tau=side['tau'],
                layout=side['layout'], steps=side['steps'], dtype=str(V.dtype), dR=g.dR64,
-               code=side.get('code'), regions={})
+               code=side.get('code'), regions={}, read_s=V.read_s, read_GB=V.read_bytes / 1e9)
     for region, by_d in counts.items():
         res['regions'][region] = []
         for c, d in zip(delta_cells, deltas):
@@ -158,6 +167,41 @@ def table_line(r, region='all', cells=1.0):
             % (r['set'], r['tau'], region, 100 * row['share_IN'], 100 * row['share_TIE'], 100 * row['share_OUT']))
 
 
+def result_key(r):
+    """A result's identity in certify_<grid>.json: (set, tau, layout)."""
+    return (r['set'], round(float(r['tau']), 9), r['layout'])
+
+
+def merge_results(old, new):
+    """old's results with each (set, tau, layout) that new holds replaced by new's, in set and tau order."""
+    keep = {result_key(r): r for r in old}
+    keep.update({result_key(r): r for r in new})
+    order = {s: i for i, s in enumerate(CFG.SETS)}
+    return sorted(keep.values(), key=lambda r: (order.get(r['set'], len(order)), float(r['tau']), r['layout']))
+
+
+def run_tag():
+    """This run's name in its progress file: the Slurm job id on PACE, else the process id."""
+    return os.environ.get('SLURM_JOB_ID') or 'pid%d' % os.getpid()
+
+
+def read_json(path):
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding='utf-8') as f:
+        return json.load(f)
+
+
+def finish(dest, grid, results, missing, code, tag):
+    """Merge this completed run's results into dest (certify_<grid>.json), keeping every other entry."""
+    old = read_json(dest)
+    run = dict(job=tag, code=code, finished=time.strftime('%Y-%m-%d %H:%M:%S'),
+               snapshots=[[r['set'], r['tau']] for r in results], missing=missing)
+    write_json(dest, dict(grid=grid, delta_cells=DELTA_CELLS, regions=['all', 'R10'], code=code,
+                          results=merge_results(old.get('results', []), results), missing=missing,
+                          runs=old.get('runs', []) + [run]))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--grid', required=True)
@@ -170,6 +214,8 @@ def main(argv=None):
     out = os.path.abspath(a.out or CFG.OUT_ROOT)
     os.makedirs(out, exist_ok=True)
     dest = os.path.join(out, 'certify_%s.json' % a.grid)
+    tag, code = run_tag(), io6d.code_version()
+    part = os.path.join(out, 'certify_%s.%s.part.json' % (a.grid, tag))
     results, missing = [], []
     for s in a.sets:
         for tau in taus:
@@ -179,16 +225,19 @@ def main(argv=None):
                 continue
             t0 = time.time()
             r = shares(p)
-            r['seconds'] = time.time() - t0
+            r.update(seconds=time.time() - t0, job=tag, certify_code=code)
             results.append(r)
-            print('%s   R10: IN %.2f %%  TIE %.2f %%   (%.0f s)' % (
+            print('%s   R10: IN %.2f %%  TIE %.2f %%   (%.0f s; read %.1f GB in %.0f s, %.0f MB/s)' % (
                 table_line(r), 100 * r['regions']['R10'][2]['share_IN'], 100 * r['regions']['R10'][2]['share_TIE'],
-                r['seconds']), flush=True)
-            write_json(dest, dict(grid=a.grid, delta_cells=DELTA_CELLS, regions=['all', 'R10'],
-                                  code=io6d.code_version(), results=results, missing=missing))
+                r['seconds'], r['read_GB'], r['read_s'], 1e3 * r['read_GB'] / max(r['read_s'], 1e-9)), flush=True)
+            write_json(part, dict(grid=a.grid, delta_cells=DELTA_CELLS, regions=['all', 'R10'], code=code, job=tag,
+                                  complete=False, results=results, missing=missing))
     for p in missing:
         print('missing: %s' % p)
-    print('wrote %s' % dest)
+    finish(dest, a.grid, results, missing, code, tag)
+    if os.path.exists(part):
+        os.remove(part)
+    print('merged %d results into %s' % (len(results), dest))
     return 0 if results and not missing else 1
 
 

@@ -11,6 +11,8 @@ Usage, from anywhere:
     python layer2/stage4/tests/run_tests.py G2         the float64 build on a GPU (PACE: pace/h200_f64.sbatch)
     python layer2/stage4/tests/run_tests.py P1         run_set.py end to end (CPU and the CUDA simulator, ~15 min)
     python layer2/stage4/tests/run_tests.py U6         certify6d.py (CPU, ~2 min)
+    python layer2/stage4/tests/run_tests.py L1         lookup6d.py (CPU, ~1 min)
+    python layer2/stage4/tests/run_tests.py accept     L1 and the acceptance tests A1-A7, E1-E3 (PACE: pace/accept.sbatch)
     python layer2/stage4/tests/run_tests.py K5         stability of the six G30 production runs (reads their
                                                        run records; K5G42 the same on G42)
     python layer2/stage4/tests/run_tests.py all        everything above, in this order
@@ -44,6 +46,15 @@ SCRIPTS = {
     'G2': 'test_g2_float64_gpu.py',
     'P1': 'test_p1_run_set.py',
     'U6': 'test_u6_certify.py',
+    'L1': 'test_l1_lookup.py',
+    'A1': 'test_a1_regression.py',
+    'A2': 'test_a2_nesting.py',
+    'A3': 'test_a3_symmetry.py',
+    'A4': 'test_a4_bounds.py',
+    'A6': 'test_a6_zero_band.py',
+    'A7': 'test_a7_horizon.py',
+    'E123': 'test_e123.py',
+    'PRED': 'test_pred.py',
     'K5': 'test_k5_stability.py',
     'K5G42': 'test_k5_stability.py',
 }
@@ -113,6 +124,8 @@ def main():
     tests = sys.argv[1:] or UNIT
     if tests == ['all']:
         tests = UNIT + ['C1', 'K1', 'K2', 'K3']
+    if tests == ['accept']:
+        tests = ['L1', 'A1', 'A2', 'A3', 'A4', 'A6', 'A7', 'E123', 'PRED']
     summary = []
     for t in tests:
         code, wall = run(t)

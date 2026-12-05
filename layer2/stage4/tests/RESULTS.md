@@ -9,9 +9,11 @@ Environments:
 - U1, U2, U3, U4, U5, C1, K1, K2, K3: Python 3.13.18, numpy 2.5.3, numba 0.68.1, jax 0.11.2, hj_reachability 0.7.0; Linux-6.18.44-fc-v880-x86_64-with-glibc2.39.
 - G1, G2, K5, K5G42: Python 3.11.18, numpy 2.4.6, numba 0.68.1, jax 0.10.2, hj_reachability 0.7.0; Linux-5.14.0-687.64.1.el9_8.x86_64-x86_64-with-glibc2.34.
 - P1: Python 3.13.18, numpy 2.5.3, numba 0.68.1, jax 0.11.2, hj_reachability 0.7.0; Linux-6.18.44-fc-v1045-x86_64-with-glibc2.39.
-- U6: Python 3.13.18, numpy 2.5.3, numba 0.68.1, jax 0.11.2, hj_reachability 0.7.0; Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39.
+- U6, L1: Python 3.13.18, numpy 2.5.3, numba 0.68.1, jax 0.11.2, hj_reachability 0.7.0; Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39.
 
 Each record below also carries its own versions in `results/<test>.json`.
+
+U6 and L1 were rerun on 2026-12-04 (night) after the snapshot reads were made sequential (`snapread.py`); every check value is the same as in their first runs (records of the reruns in `results/workspace_2026-12-04_reads/`, of the first runs in `results/workspace_2026-12-04/`).
 
 | Test | Result | Finished | Wall |
 |---|---|---|---|
@@ -27,7 +29,8 @@ Each record below also carries its own versions in `results/<test>.json`.
 | G1 CUDA variant on a GPU against the CPU build (G20) | **PASS** | 2026-11-30 13:35:50 | 477 s |
 | G2 float64 build on a GPU (G20) | **PASS** | 2026-11-30 21:11:51 | 918 s |
 | P1 run_set.py end to end (7x10 CPU, 3x8 in the CUDA simulator) | **PASS** | 2026-11-30 22:26:21 | 1039 s |
-| U6 certify6d.py: classes, weights, counts (7x10, float64) | **PASS** | 2026-12-04 10:57:51 | 71 s |
+| U6 certify6d.py: classes, weights, counts (7x10, float64) | **PASS** | 2026-12-04 21:40:02 | 69 s |
+| L1 lookup6d.py: multilinear 6D lookup (7x10, float64) | **PASS** | 2026-12-04 21:40:04 | 1 s |
 | K5 Stability of the six production solves (G30, float64, half domain, tau = 6) | **PASS** | 2026-12-01 21:32:31 | 4 s |
 | K5G42 Stability of the six production solves (G42, float64, half domain, tau = 6) | **PASS** | 2026-12-04 10:47:08 | 11 s |
 
@@ -288,6 +291,15 @@ Reported, not scored:
 | U6.2 | half phi_1 weights sum to n_phi; real-node totals in both layouts, regions all and R10 | ok (weights [1, 2, 2, 2, 2, 1] (sum 10); totals full (490000, 250000), half (490000, 250000); expected (490000, 250000) with n10 = 5) | exact | pass |
 | U6.3 | weighted IN/TIE/OUT counts == brute force over every full-grid real node (half via half_index, and full), both types, every c, both regions | equal (32 comparisons) | exact | pass |
 | U6.4 | shares(path) of a run_set snapshot == count_classes on the array; sidecar identity carried | equal (run_set exit 0; counts equal True; identity True; at c = 1: IN 0.7054, TIE 0.2946, OUT 0.0000) | exact | pass |
+
+## L1. lookup6d.py: multilinear 6D lookup (7x10, float64): PASS
+
+| # | Check | Value | Bound | Result |
+|---|---|---|---|---|
+| L1.1 | lookup at node coordinates == stored value, both layouts (1e4 nodes each) | 1.078e-15 (full 1.08e-15; half 8.98e-16) | 1e-12 of max|V| | pass |
+| L1.2 | full layout against scipy RegularGridInterpolator (periodic padding), 1e5 states incl. wrap cells | 8.982e-16 (max|V| 4.944) | 1e-12 of max|V| | pass |
+| L1.3 | Rf-symmetric array: half-layout lookup == full-layout lookup, 1e5 states | 0.000e+00 | 1e-12 of max|V| | pass |
+| L1.4 | NaN for some R_i < 0 or R_i > 12, finite otherwise | ok (NaN 500 of 500 refused, finite 500 of 500 others) | exact | pass |
 
 ## K5. Stability of the six production solves (G30, float64, half domain, tau = 6): PASS
 

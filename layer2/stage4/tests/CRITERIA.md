@@ -1,4 +1,4 @@
-# Layer 2 Stage 4: pre-registered pass criteria, tests U1, U2, U3, U5 (Part 1), U4, K1, K2, K3, C1, G1 (Part 2), G2 (Part 3), P1, K5 (Part 4) and U6 (Part 5)
+# Layer 2 Stage 4: pre-registered pass criteria, tests U1, U2, U3, U5 (Part 1), U4, K1, K2, K3, C1, G1 (Part 2), G2 (Part 3), P1, K5 (Part 4), U6 (Part 5), and L1 with the acceptance tests (Part 6)
 
 **Written 2026-11-19, before any test in this folder was run.** The criteria below are fixed. A later
 session may tighten one; none is loosened after results are seen. Results go to `RESULTS.md`, written
@@ -437,3 +437,148 @@ Grid $7\times10$, float64, in the cloud workspace.
 | U6.4 | From a file: a half-layout snapshot written by `run_set.py` ($7\times10$, set $\{a,b,c,e\}$, $\tau=0.5$) gives through `certify6d.shares(path)` the same counts as U6.3's function on the array in memory, and the result carries the sidecar's set, grid, $\tau$, layout and step count | exact |
 
 **U6 passes if every row passes.**
+
+---
+
+# Part 6: the 6D lookup (L1) and the Stage 4 acceptance tests (A1–A9, E1–E3, M1, M2, S1, E4)
+
+**Written 2026-12-04, before `lookup6d.py` or any acceptance test was run on anything, and written to
+the laptop's repo folder before the first run.** Same rules as Parts 1 to 5. The bars of A1, A2, A4
+and A7 were chosen by Ethan on 2026-12-04 from options drafted before any acceptance number
+existed; E1–E3 are Stage 2's (`Overview/Layer2/Layer2_Stage2_Criteria_2026-11-28.md` §6) and M1, M2,
+S1, E4a, E4b are the Stage 4 predictions (`Overview/Layer2/Layer2_Stage4_Predictions_2026-11-30.md`),
+both pre-registered there and copied here without change. Formulation v0.4 §8 items 5 and 8 (the
+guarantee and converse simulations, the outcome classifier) are deferred (Ethan, 2026-12-04): they
+get their own criteria if they are built.
+
+**Common definitions.**
+- *Grid of record* G42, $\delta=\Delta R=0.29630$; second grid G30, $\delta=0.39344$. Snapshots: the
+  production runs in `$WORK/<grid>/<set>/` (float64, half layout), $\tau=2,4,5,6$, and for
+  $\{a,b\}$, $\{a,c\}$ at G42 also $\tau=9,12$ (the $\tau$-convergence runs).
+- *6D class* at a node: `certify6d.classify` at $c=1$ (IN, TIE, OUT by the set's type, Part 5).
+- *Real nodes*: ghost rows excluded; counts over the full grid use Part 5's half-layout weights.
+- *Pair state in $\Omega$*: $R\ge0.45$, $\mathcal{l}_1(R,\phi,\psi)>0$ and $\mathcal{l}_1(R,\psi,\phi)>0$
+  (Stage 1's `sample.py`).
+- *3D field*: `VRAsnap_101x102_T12_pole.npz` through Stage 1's `fields.py` (its $\tau\le10$
+  snapshots are bitwise those of the T10 stack the production targets used, decisions doc §4).
+- *Contradiction*: certified IN on one side and certified OUT on the other.
+
+## L1. `lookup6d.py` (cloud workspace)
+
+$V$ at a 6D state by multilinear interpolation over the 64 surrounding stored nodes: in $R_i$
+between array rows (ghost rows included, so $0<R_i<\tfrac12\Delta R$ reads across the pole), in
+each angle periodically; in the half layout every corner is read through `indexmaps.half_index`.
+A state with some $R_i<0$ or $R_i>12$ gives NaN. Grid $7\times10$, float64, $10^5$ random states.
+
+| # | Check | Pass |
+|---|---|---|
+| L1.1 | At node coordinates (both layouts) the lookup returns the stored value | $\le10^{-12}\max\lvert V\rvert$ |
+| L1.2 | Full layout, random array: against `scipy.interpolate.RegularGridInterpolator` (linear) on the array padded with one periodic copy of each angle axis, at random states with $R_i\in[R_{\text{ghost},0},12]$, wrap cells included | $\le10^{-12}\max\lvert V\rvert$ |
+| L1.3 | An $Rf$-symmetric random full array and its half-layout restriction give the same lookup at random states | $\le10^{-12}\max\lvert V\rvert$ |
+| L1.4 | States with some $R_i<0$ or $R_i>12$ give NaN; every other state a finite value | exact |
+
+## A1. $R_2\to\infty$ regression at $\tau=2$ (v0.4 §8 item 1), G42, all six sets
+
+Population: real nodes with pair 2 in the slab $R_2>2\tau+\max\{\bar R_0,R_*(\delta)\}=10.746$
+(5 rows; `prechecks.py`) and $\pi_1(x)\in\Omega$. 3D class at $\pi_1(x)$, read at horizon 2 with the
+same $\delta$: $\{a\}$, $\{a,b\}$ IN where $V_{RA_1}<-\delta$, OUT where $V_{RA_1}>\delta$;
+$\{a,c\}$, $\{a,b,c\}$ IN where $V_{RA_2}>\delta$, OUT where $V_{RA_2}<-\delta$; $\{a,b,c,e\}$,
+$\{a,b,c,d,e\}$ IN everywhere ($\Omega$). A node is *near the 3D boundary* when the 3D classes on
+its pair-1 G42 neighborhood ($R$ row $\pm1$, each angle $\pm1$ periodically, 27 pair nodes) are not
+all equal; otherwise it is *interior*.
+
+| # | Check | Pass |
+|---|---|---|
+| A1 | Interior contradictions between the 6D class and the 3D class, each set | 0 |
+
+Reported: the mismatch volume (any class disagreement) and how much lies near the 3D boundary;
+contradictions near the boundary; the same on G30 (slab 10.985, 3 rows).
+
+## A2. Nesting (v0.4 §8 item 2), G42, $\tau=2,4,5,6$, all real nodes
+
+Same-type inclusions: $\{a\}\subset\{a,b\}$; $\{a,c\}\subset\{a,b,c\}$; $\{a,b,c\}\subset\{a,b,c,e\}$;
+$\{a,b,c,e\}\subset\{a,b,c,d,e\}$. A *violation* is a node IN for the smaller set and certified OUT
+for the larger.
+
+| # | Check | Pass |
+|---|---|---|
+| A2 | Violations, each same-type inclusion, each $\tau$ | 0 |
+
+Reported: nodes IN the smaller set and TIE in the larger; the cross-type inclusions
+$\{a\}\subset\{a,c\}$ and $\{a,b\}\subset\{a,b,c\}$ counted the same way (report-only, as v0.4
+says: a violation there is scheme error or evidence against value equality); all of it on G30 too.
+
+## A3. Symmetry (v0.4 §8 item 3), report-only
+
+The half layout imposes $Rf$ exactly; $P$ was checked in G2.5 at G20 in float64. Reported:
+$\max\lvert V(x)-V(Px)\rvert$ on $10^6$ random G42 real nodes at $\tau=6$, each set.
+
+## A4. Stage 1's pairwise bounds as inclusions (v0.4 §8 item 4), G42, $\tau=2,4,5,6$
+
+Sample: $10^6$ real G42 nodes drawn uniformly, with replacement, from the full grid's real nodes
+with both pair states in $\Omega$ (seed 1204), each read through `indexmaps.half_index`. Stage 1
+labels from `certify.certify` at the node coordinates: the T12 stack, the three tubes (B1–B3,
+`fields.load_tubes`), $T_c=6$, T4 at its proved horizon $\tau+T_c$, and $\delta=\Delta R$ of G42 (the
+6D $\delta$ on both sides, decisions doc §10).
+
+| # | Check | Pass |
+|---|---|---|
+| A4 | Each set and $\tau$: contradictions between the Stage 1 label (IN or OUT) and the 6D class, as a share of the states Stage 1 certifies (IN or OUT) for that set | $\le0.1\,\%$ |
+
+Reported: every contradiction's $\lvert V_{6D}\rvert/\delta$ (count, minimum, median, maximum per
+set and $\tau$); Stage 1 CONFLICT labels (must be 0, as in Stage 1); the Stage 1 IN and OUT shares
+against the 6D IN and OUT shares.
+
+## A6. Zero band (v0.4 §8 item 6), G30 and G42, classification
+
+The zero band of each value is its TIE class at $c=1$ ($\lvert V\rvert\le\Delta R$, one cell), as a
+share $v$ of all real nodes, from `certify6d.py` at $\tau=6$. $r=v_{\text{G42}}/v_{\text{G30}}$. M5's
+two-grid fallback rule (thin $r\le0.6$, fat $r\ge0.85$) was set for a cell ratio $h=\tfrac12$; carried to
+G42/G30's $h=0.29630/0.39344=0.753$ by the same offsets from the ideal ratios $h$ (thin) and 1 (fat):
+**thin if $r\le h+0.2(1-h)=0.80$, fat if $r\ge1-0.3(1-h)=0.93$, otherwise inconclusive.** Reported
+per set, with $\tau=2,4,5$ and region R10 alongside. A classification, not a pass bar.
+
+## A7. Convergence in horizon (v0.4 §8 item 7), G42, $\{a,b\}$ and $\{a,c\}$
+
+6D classes at $\tau=6$, 9 and 12 on all real nodes. A *flip* is a node certified IN at one $\tau$ and
+certified OUT at the other.
+
+| # | Check | Pass |
+|---|---|---|
+| A7 | Each set, $\tau=6$ against 12: flips as a share of all real nodes; and the change of the IN share | flips $\le0.1\,\%$ and $\lvert\Delta\text{IN}\rvert\le0.5$ percentage points |
+
+Reported: the same for 6 against 9 and 9 against 12, and on R10.
+
+## A9. The f bound against $\mathcal G(\{a,b,c,d,e\})$ (v0.4 §8 item 9), report-only
+
+On A4's sample: states where Stage 1's bandit row B3 fires (f forced, so $\{a,b,c,d,e\}$ excluded)
+and the 6D class of $\{a,b,c,d,e\}$ is IN, per $\tau$. Off the zero level set this needs value
+equality (v0.4 §7), so a count is reported with that caveat, not scored.
+
+## E1–E3. Stage 2's enrichment test (Stage 2 criteria §6, bars unchanged)
+
+Sample `stage2_101x102_sample.npz`: $G_{ab}$ = Stage 2's label UNKNOWN for $\{a,b\}$ at $\tau=6$;
+$m$ and $\rho^*$ from its stored features at $\tau=6$; $\Sigma_1=\{m\le1\}\cap\{\rho^*>0\}$. Label:
+G42's $V_Q^{\mathrm{II}}(\cdot,6)$ through L1's lookup at each saved state, IN where $V<-\delta$. A
+cooperation state is a $G_{ab}$ state labeled IN.
+
+| # | Bar | Pass if |
+|---|---|---|
+| E1 | enough cooperation states | at least 100; otherwise inconclusive |
+| E2 | enrichment in the seed band | $P(\Sigma_1\mid\text{coop})\ge2\,P(\Sigma_1\mid G_{ab})$ |
+| E3 | the cooperation share falls with $m$ | over $[0,1)$, $[1,2)$, $[2,4)$, $[4,\infty)$: the share in $[0,1)$ is at least twice that in $[4,\infty)$, and no bin's share exceeds the previous bin's by more than 2 binomial standard errors |
+
+Report-only as Stage 2 §6 lists (G30; $\Sigma'_1$; $c\in\{0.5,2\}$; $\rho^*$ of cooperation states; $G_a^V$).
+
+## M1, M2, S1, E4a, E4b. The Stage 4 predictions (Predictions doc §1–§3, bars unchanged)
+
+Inputs exactly as the Predictions doc §1 defines them: G42 $V_Q^{\mathrm{II}}(\cdot,6)$ (and
+$V_Q^{\mathrm I}$ for E4a), read at the slice nodes $x_Q(y)$, $x_P(y)$, $x_Q\pm h\,e_{\bar\psi}$ directly
+(they are G42 nodes) and at Stage 2 sample states through L1's lookup; $U$, $U_\psi$, $s$, $\rho^*$ from
+Stage 2's feature code on the $101\times102$ field at $\tau=6$; Stage 1 labels at G42 nodes with
+$\delta_{6D}$; B4 from Stage 3's `longrange.b4_row` at $\delta=0.1194$; bootstrap seed 1130. The bars
+of Predictions §2 apply as written; the report-only list of §3 is reported.
+
+## Order
+
+L1 passes before E1–E3 and E4 are scored. Nothing here changes a production array.
