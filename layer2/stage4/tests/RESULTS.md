@@ -7,13 +7,19 @@ was written after its run; see the note there). Dispositions of failing checks (
 Environments:
 
 - U1, U2, U3, U4, U5, C1, K1, K2, K3: Python 3.13.18, numpy 2.5.3, numba 0.68.1, jax 0.11.2, hj_reachability 0.7.0; Linux-6.18.44-fc-v880-x86_64-with-glibc2.39.
-- G1, G2, K5, K5G42: Python 3.11.18, numpy 2.4.6, numba 0.68.1, jax 0.10.2, hj_reachability 0.7.0; Linux-5.14.0-687.64.1.el9_8.x86_64-x86_64-with-glibc2.34.
+- G1, G2, K5, K5G42, E123, PRED, A1, A2, A3, A4, A6, A7: Python 3.11.18, numpy 2.4.6, numba 0.68.1, jax 0.10.2, hj_reachability 0.7.0; Linux-5.14.0-687.64.1.el9_8.x86_64-x86_64-with-glibc2.34.
 - P1: Python 3.13.18, numpy 2.5.3, numba 0.68.1, jax 0.11.2, hj_reachability 0.7.0; Linux-6.18.44-fc-v1045-x86_64-with-glibc2.39.
-- U6, L1: Python 3.13.18, numpy 2.5.3, numba 0.68.1, jax 0.11.2, hj_reachability 0.7.0; Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39.
+- U6, L1, U7, U8: Python 3.13.18, numpy 2.5.3, numba 0.68.1, jax 0.11.2, hj_reachability 0.7.0; Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39.
+- G8, C8, O8 (PACE job 16732961, `sims_score.sbatch`; a second scoring, job 16732988, gave the same records): Python 3.11.18, numpy 2.4.6, numba 0.68.1, jax 0.10.2, hj_reachability 0.7.0; Linux-5.14.0-687.64.1.el9_8.x86_64-x86_64-with-glibc2.34.
+- K4 (PACE job 16822599, `k4.sbatch`, 24 cores; the first submission, job 16732983, hit its 12 h limit during the second set and left no record): Python 3.11.18, numpy 2.4.6, numba 0.68.1, jax 0.10.2, hj_reachability 0.7.0; Linux-5.14.0-687.64.1.el9_8.x86_64-x86_64-with-glibc2.34.
 
 Each record below also carries its own versions in `results/<test>.json`.
 
 U6 and L1 were rerun on 2026-12-04 (night) after the snapshot reads were made sequential (`snapread.py`); every check value is the same as in their first runs (records of the reruns in `results/workspace_2026-12-04_reads/`, of the first runs in `results/workspace_2026-12-04/`).
+
+E123 and PRED ran on PACE (job 16670663, `accept.sbatch L1 E123 PRED`, 2026-12-04, before the change to sequential reads, which leaves every result bitwise the same); records in `results/tests_accept_16670663/`. L1 ran there too, in jobs 16669991 and 16670663, with every check value equal to the workspace run's. E123 passes; PRED fails on M1 and E4b, neither of them inconclusive. Readings of the two fails: decisions doc §8.
+
+A1, A2, A3, A4, A6 and A7 ran on PACE with sequential reads, each in its own job (16698897 to 16698902, 2026-12-05), after `certify.sbatch G42` and the $\tau$-convergence runs; records in `results/tests_accept_<job>/`. The first submissions (16683651 to 16683655) left empty logs for A1 to A4, and A7 stopped there on a missing $\tau=9$ snapshot while the $\tau$-convergence runs were still going; they hold no record. All six pass (A3 and A6 report or classify only).
 
 | Test | Result | Finished | Wall |
 |---|---|---|---|
@@ -33,6 +39,20 @@ U6 and L1 were rerun on 2026-12-04 (night) after the snapshot reads were made se
 | L1 lookup6d.py: multilinear 6D lookup (7x10, float64) | **PASS** | 2026-12-04 21:40:04 | 1 s |
 | K5 Stability of the six production solves (G30, float64, half domain, tau = 6) | **PASS** | 2026-12-01 21:32:31 | 4 s |
 | K5G42 Stability of the six production solves (G42, float64, half domain, tau = 6) | **PASS** | 2026-12-04 10:47:08 | 11 s |
+| E123 Stage 2's enrichment test on G42 (tau = 6) | **PASS** | 2026-12-04 20:34:04 | 90 s |
+| PRED Stage 4 predictions M1, M2, S1, E4a, E4b (G42, tau = 6) | **FAIL** | 2026-12-04 20:39:54 | 347 s |
+| A1 R2 -> infinity regression at tau = 2 (G42) | **PASS** | 2026-12-05 21:27:01 | 272 s |
+| A2 Nesting of the carried sets (G42, tau = 2, 4, 5, 6) | **PASS** | 2026-12-05 21:55:51 | 2000 s |
+| A3 P symmetry on random real nodes (G42, tau = 6), report-only | **PASS** | 2026-12-05 21:24:59 | 151 s |
+| A4 Stage 1's pairwise bounds as inclusions (G42, tau = 2, 4, 5, 6) | **PASS** | 2026-12-05 21:37:39 | 910 s |
+| A6 Zero band on two grids, thin or fat (G42 against G30), classification | **PASS** | 2026-12-05 23:30:08 | 0 s |
+| A7 Convergence in horizon, {a,b} and {a,c} (G42, tau = 6, 9, 12) | **PASS** | 2026-12-05 21:30:24 | 474 s |
+| U7 postproc6d.py: partitions, sections, P diagnostic (7x10, float64) | **PASS** | 2026-12-06 16:11:16 | 6 s |
+| U8 sim6d.py: lookup, laws, rollout, stack (9x14, float64) | **PASS** | 2026-12-06 17:04:35 | 59 s |
+| G8 guarantee: certified IN starts, 6D team law against 6D and Stage 1 bandit laws (G42, tau 6, delta one cell) | **PASS** | 2026-12-06 21:39:15 | 0 s |
+| C8 converse: certified OUT starts, 6D bandit law against 6D and Stage 1 team laws (G42, tau 6, delta one cell) | **FAIL** | 2026-12-06 21:39:17 | 0 s |
+| O8 outcome classifier on every G8 and C8 run (G42, tau 6, delta one cell) | **PASS** | 2026-12-06 21:39:20 | 0 s |
+| K4 custom kernel against hj_reachability 6D (G20, float64, tau = 2, sets a abce) | **PASS** | 2026-12-09 00:52:03 | 37752 s |
 
 ## U1. Index maps and ghost refresh: PASS
 
@@ -358,3 +378,328 @@ Reported, not scored:
 - abcde: largest increase 1.110e-16; most nodes with an increase > 0 in one interval: 2576331 of 3155556096
 - abcde: min V / max V at tau 2, 4, 5, 6: -0.8012 / +9.0000, -0.8012 / +9.0000, -0.8012 / +9.0000, -0.8012 / +9.0000
 - abcde: 1 segment(s); GPU NVIDIA H200; median 3.123 s per substep; wall 10264 s
+
+## E123. Stage 2's enrichment test on G42 (tau = 6): PASS
+
+| # | Check | Value | Bound | Result |
+|---|---|---|---|---|
+| E1 | cooperation states (gap states G42 labels IN for {a,b}) | 271 (gap 817848, cooperation 271; P(Sigma_1 | coop) 0.23247232472324722, P(Sigma_1 | gap) 0.0129; bins [0,1) 83/32614, [1,2) 49/32399, [2,4) 67/62543, [4,inf) 72/690292) | >= 100 (else inconclusive) | pass |
+| E2 | P(Sigma_1 | coop) / P(Sigma_1 | gap) | 1.805e+01 (0.2325 against 0.0129) | >= 2 | pass |
+| E3 | share in [0,1) >= 2 x share in [4,inf), and no rise > 2 combined binomial SE | ok (shares 0.0025, 0.0015, 0.0011, 0.0001; rises in SE -2.92, -1.84, -17.04) | as stated | pass |
+
+Reported, not scored:
+
+- Sigma'_1 (rho* tau > 0.1194): share among cooperation states / among gap states: 0.22140221402214022 / 0.0121
+- rho* of cooperation states, 10/50/90 %: [0.0, 0.17653842270374298, 0.4808254837989807]
+- c=0.5: P(E_c & rho* > 0 | coop) / P(... | gap): 0.11070110701107011 / 0.0064
+- c=2: P(E_c & rho* > 0 | coop) / P(... | gap): 0.35424354243542433 / 0.0256
+- G_a^V: states, labeled IN for {a} by G42: 816376, 236
+- G30 (report-only): gap 817848, cooperation 65; P(Sigma_1 | coop) 0.4, P(Sigma_1 | gap) 0.0129; bins [0,1) 36/32614, [1,2) 10/32399, [2,4) 14/62543, [4,inf) 5/690292
+
+## PRED. Stage 4 predictions M1, M2, S1, E4a, E4b (G42, tau = 6): FAIL
+
+| # | Check | Value | Bound | Result |
+|---|---|---|---|---|
+| M1 | no valley: share of Q_gap nodes (|U_psi| >= 0.1) with r < -0.25 | 3.031e-01 (n 33802; slice nodes 46896, live 46124, Q_gap 39946) | <= 0.10, n >= 1000 | **FAIL** |
+| M2 | the ridge flattens at seeds: median r seeds - non-seeds < -2 bootstrap SE in every qualifying R bin, >= 2 bins | pass ([1,4] seeds 3408 non 254, diff -0.049 se 0.009 ok; [4,7] seeds 8932 non 4974, diff -0.162 se 0.016 ok; [7,10] seeds 7680 non 8274, diff -0.379 se 0.006 ok) | as stated | pass |
+| S1 | mirror seeds beat stacked starts: (b - c) / sqrt(b + c) | 1.833e+01 (population 21340, b 336, c 0) | >= 2, b + c >= 20 | pass |
+| E4a | Stage 2 sample, B4 TRUE, R1, R2 <= 10: states G42 labels IN for {a} or {a,b} | 0 (population 28720 of 96799 B4 states) | 0 | pass |
+| E4b | P(|Delta| > 2 beta | coop^LR) against p + 2 sqrt(p (1 - p) / n) | 5.646e-01 (n 271, p 0.5586, bar 0.6189134041664661) | >= bar, n >= 100 | **FAIL** |
+
+Reported, not scored:
+
+- S1 on non-seeds (rho* = 0): {'n': 17520, 'b': 22, 'c': 0, 'z': 4.69041575982343, 'inconclusive': False, 'passed': True}
+- median r along psibar on seeds / non-seeds; Spearman(r, rho*): -0.21885754821633915 / 0.016805870010162916; -0.6608925105065268
+- median r along the team normal phi_1 + phi_2: -3.520e-02
+- stacked gain: share of x_P outside the 1v1 win set that G42 labels IN for {a,b}: 0.0057653127573800336 of 46138
+- E4b against the untrimmed G_ab: {'n': 271, 'p_base': 0.49690651563615734, 'p_coop': 0.5645756457564576, 'bar': 0.5576510269189785, 'inconclusive': False, 'passed': True}
+- E4a on R in (10, 12]: {'n': 68079, 'violations': 0}
+- tau = 4: M1 fail (share 0.2773402806560483, n 33778); M2 pass; S1 pass (z 16.186414056238643)
+- R in (10, 12]: M1 fail (share 0.22950232724668815, n 11172); M2 INCONCLUSIVE
+
+## A1. R2 -> infinity regression at tau = 2 (G42): PASS
+
+| # | Check | Value | Bound | Result |
+|---|---|---|---|---|
+| A1 | interior contradictions, 6D class vs 3D class at pi_1, worst set (slab R2 > 10.746, 5 rows) | 0.000e+00 (a: 0 interior / 0 near contradictions, mismatch 759326 (759326 near) of 532075320; ac: 0 interior / 0 near contradictions, mismatch 1464300 (1464300 near) of 532075320; ab: 0 interior / 0 near contradictions, mismatch 763520 (763520 near) of 532075320; abc: 0 interior / 0 near contradictions, mismatch 760312 (760312 near) of 532075320; abce: 0 interior / 0 near contradictions, mismatch 0 (0 near) of 532075320; abcde: 0 interior / 0 near contradictions, mismatch 0 (0 near) of 532075320) | 0 | pass |
+
+Reported, not scored:
+
+- G42 a: mismatch share 1.427e-03 of slab nodes with pi_1 in Omega, 100.0 % of it near the 3D boundary; contradictions near the boundary 0
+- G42 ac: mismatch share 2.752e-03 of slab nodes with pi_1 in Omega, 100.0 % of it near the 3D boundary; contradictions near the boundary 0
+- G42 ab: mismatch share 1.435e-03 of slab nodes with pi_1 in Omega, 100.0 % of it near the 3D boundary; contradictions near the boundary 0
+- G42 abc: mismatch share 1.429e-03 of slab nodes with pi_1 in Omega, 100.0 % of it near the 3D boundary; contradictions near the boundary 0
+- G42 abce: mismatch share 0.000e+00 of slab nodes with pi_1 in Omega, 0.0 % of it near the 3D boundary; contradictions near the boundary 0
+- G42 abcde: mismatch share 0.000e+00 of slab nodes with pi_1 in Omega, 0.0 % of it near the 3D boundary; contradictions near the boundary 0
+- G30 (report-only), slab R2 > 10.985, 3 rows: a: 0 interior / 0 near contradictions, mismatch 209702 (209702 near) of 64508400; ac: 0 interior / 0 near contradictions, mismatch 286200 (286200 near) of 64508400; ab: 0 interior / 0 near contradictions, mismatch 208686 (208686 near) of 64508400; abc: 0 interior / 0 near contradictions, mismatch 210596 (210596 near) of 64508400; abce: 0 interior / 0 near contradictions, mismatch 0 (0 near) of 64508400; abcde: 0 interior / 0 near contradictions, mismatch 0 (0 near) of 64508400
+
+## A2. Nesting of the carried sets (G42, tau = 2, 4, 5, 6): PASS
+
+| # | Check | Value | Bound | Result |
+|---|---|---|---|---|
+| A2 | same-type violations (IN smaller set & certified OUT of larger), worst inclusion and tau | 0.000e+00 (tau 2: a<ab 0, ac<abc 0, abc<abce 0, abce<abcde 0; tau 4: a<ab 0, ac<abc 0, abc<abce 0, abce<abcde 0; tau 5: a<ab 0, ac<abc 0, abc<abce 0, abce<abcde 0; tau 6: a<ab 0, ac<abc 0, abc<abce 0, abce<abcde 0) | 0 | pass |
+
+Reported, not scored:
+
+- G42 tau 2 same type, IN-small & TIE-large (share of real nodes): a<ab 8.751e-06, ac<abc 5.525e-05, abc<abce 1.857e-06, abce<abcde 7.257e-07
+- G42 tau 2 cross type (report-only): violations, IN-small & TIE-large: a<ac 0, 5.761e-04, ab<abc 0, 4.412e-05
+- G42 tau 2 same type on R10: violations: a<ab 0, ac<abc 0, abc<abce 0, abce<abcde 0
+- G42 tau 4 same type, IN-small & TIE-large (share of real nodes): a<ab 1.024e-05, ac<abc 1.506e-04, abc<abce 1.846e-06, abce<abcde 8.519e-07
+- G42 tau 4 cross type (report-only): violations, IN-small & TIE-large: a<ac 0, 6.425e-04, ab<abc 0, 7.136e-05
+- G42 tau 4 same type on R10: violations: a<ab 0, ac<abc 0, abc<abce 0, abce<abcde 0
+- G42 tau 5 same type, IN-small & TIE-large (share of real nodes): a<ab 1.056e-05, ac<abc 1.912e-04, abc<abce 1.848e-06, abce<abcde 8.656e-07
+- G42 tau 5 cross type (report-only): violations, IN-small & TIE-large: a<ac 0, 6.641e-04, ab<abc 0, 8.645e-05
+- G42 tau 5 same type on R10: violations: a<ab 0, ac<abc 0, abc<abce 0, abce<abcde 0
+- G42 tau 6 same type, IN-small & TIE-large (share of real nodes): a<ab 1.064e-05, ac<abc 2.809e-04, abc<abce 1.846e-06, abce<abcde 8.706e-07
+- G42 tau 6 cross type (report-only): violations, IN-small & TIE-large: a<ac 0, 6.778e-04, ab<abc 0, 9.602e-05
+- G42 tau 6 same type on R10: violations: a<ab 0, ac<abc 0, abc<abce 0, abce<abcde 0
+- G30 tau 2 (report-only): violations same type / cross type: a<ab 0, ac<abc 0, abc<abce 0, abce<abcde 0, a<ac 0, ab<abc 0
+- G30 tau 4 (report-only): violations same type / cross type: a<ab 0, ac<abc 0, abc<abce 0, abce<abcde 0, a<ac 0, ab<abc 0
+- G30 tau 5 (report-only): violations same type / cross type: a<ab 0, ac<abc 0, abc<abce 0, abce<abcde 0, a<ac 0, ab<abc 0
+- G30 tau 6 (report-only): violations same type / cross type: a<ab 0, ac<abc 0, abc<abce 0, abce<abcde 0, a<ac 0, ab<abc 0
+
+## A3. P symmetry on random real nodes (G42, tau = 6), report-only: PASS
+
+| # | Check | Value | Bound | Result |
+|---|---|---|---|---|
+
+Reported, not scored:
+
+- a: max |V(x) - V(Px)| 3.652e-03, mean 4.733e-07 over 1000000 nodes
+- ac: max |V(x) - V(Px)| 3.447e-02, mean 3.020e-06 over 1000000 nodes
+- ab: max |V(x) - V(Px)| 4.797e-03, mean 6.067e-07 over 1000000 nodes
+- abc: max |V(x) - V(Px)| 2.019e-02, mean 1.212e-06 over 1000000 nodes
+- abce: max |V(x) - V(Px)| 1.938e-02, mean 5.389e-06 over 1000000 nodes
+- abcde: max |V(x) - V(Px)| 2.173e-02, mean 5.411e-06 over 1000000 nodes
+
+## A4. Stage 1's pairwise bounds as inclusions (G42, tau = 2, 4, 5, 6): PASS
+
+| # | Check | Value | Bound | Result |
+|---|---|---|---|---|
+| A4 | contradictions as a share of the states Stage 1 certifies, worst set and tau | 0.000e+00 (tau 2 a 0/34739; tau 2 ac 0/866917; tau 2 ab 0/34621; tau 2 abc 0/867328; tau 2 abce 0/993255; tau 2 abcde 0/993255; tau 4 a 0/41391; tau 4 ac 0/860467; tau 4 ab 0/41855; tau 4 abc 0/860978; tau 4 abce 0/993241; tau 4 abcde 0/993241; tau 5 a 0/41834; tau 5 ac 0/860162; tau 5 ab 0/42357; tau 5 abc 0/860685; tau 5 abce 0/993241; tau 5 abcde 0/993241; tau 6 a 0/41834; tau 6 ac 0/860162; tau 6 ab 0/42357; tau 6 abc 0/860685; tau 6 abce 0/993241; tau 6 abcde 0/993241) | 0.001 | pass |
+
+Reported, not scored:
+
+- tau 2 a: Stage 1 IN 0.0191 OUT 0.0156 | 6D IN 0.0191 OUT 0.8434 | contradictions 0 (IN/OUT 0, OUT/IN 0), |V|/delta min None median None max None; CONFLICT 0
+- tau 2 ac: Stage 1 IN 0.8513 OUT 0.0156 | 6D IN 0.8499 OUT 0.0188 | contradictions 0 (IN/OUT 0, OUT/IN 0), |V|/delta min None median None max None; CONFLICT 0
+- tau 2 ab: Stage 1 IN 0.0207 OUT 0.0139 | 6D IN 0.0211 OUT 0.8414 | contradictions 0 (IN/OUT 0, OUT/IN 0), |V|/delta min None median None max None; CONFLICT 0
+- tau 2 abc: Stage 1 IN 0.8534 OUT 0.0139 | 6D IN 0.8553 OUT 0.0167 | contradictions 0 (IN/OUT 0, OUT/IN 0), |V|/delta min None median None max None; CONFLICT 0
+- tau 2 abce: Stage 1 IN 0.9933 OUT 0.0000 | 6D IN 0.9941 OUT 0.0001 | contradictions 0 (IN/OUT 0, OUT/IN 0), |V|/delta min None median None max None; CONFLICT 0
+- tau 2 abcde: Stage 1 IN 0.9933 OUT 0.0000 | 6D IN 0.9941 OUT 0.0001 | contradictions 0 (IN/OUT 0, OUT/IN 0), |V|/delta min None median None max None; CONFLICT 0
+- A9 tau 2 (report-only, needs value equality off the zero level set): B3 fires at 0 states, of which 6D IN for {a,b,c,d,e}: 0
+- tau 4 a: Stage 1 IN 0.0246 OUT 0.0168 | 6D IN 0.0252 OUT 0.8214 | contradictions 0 (IN/OUT 0, OUT/IN 0), |V|/delta min None median None max None; CONFLICT 0
+- tau 4 ac: Stage 1 IN 0.8437 OUT 0.0168 | 6D IN 0.8424 OUT 0.0226 | contradictions 0 (IN/OUT 0, OUT/IN 0), |V|/delta min None median None max None; CONFLICT 0
+- tau 4 ab: Stage 1 IN 0.0268 OUT 0.0151 | 6D IN 0.0275 OUT 0.8198 | contradictions 0 (IN/OUT 0, OUT/IN 0), |V|/delta min None median None max None; CONFLICT 0
+- tau 4 abc: Stage 1 IN 0.8459 OUT 0.0151 | 6D IN 0.8480 OUT 0.0204 | contradictions 0 (IN/OUT 0, OUT/IN 0), |V|/delta min None median None max None; CONFLICT 0
+- tau 4 abce: Stage 1 IN 0.9932 OUT 0.0000 | 6D IN 0.9940 OUT 0.0001 | contradictions 0 (IN/OUT 0, OUT/IN 0), |V|/delta min None median None max None; CONFLICT 0
+- tau 4 abcde: Stage 1 IN 0.9932 OUT 0.0000 | 6D IN 0.9941 OUT 0.0001 | contradictions 0 (IN/OUT 0, OUT/IN 0), |V|/delta min None median None max None; CONFLICT 0
+- A9 tau 4 (report-only, needs value equality off the zero level set): B3 fires at 0 states, of which 6D IN for {a,b,c,d,e}: 0
+- tau 5 a: Stage 1 IN 0.0251 OUT 0.0168 | 6D IN 0.0260 OUT 0.8131 | contradictions 0 (IN/OUT 0, OUT/IN 0), |V|/delta min None median None max None; CONFLICT 0
+- tau 5 ac: Stage 1 IN 0.8434 OUT 0.0168 | 6D IN 0.8420 OUT 0.0229 | contradictions 0 (IN/OUT 0, OUT/IN 0), |V|/delta min None median None max None; CONFLICT 0
+- tau 5 ab: Stage 1 IN 0.0273 OUT 0.0151 | 6D IN 0.0283 OUT 0.8116 | contradictions 0 (IN/OUT 0, OUT/IN 0), |V|/delta min None median None max None; CONFLICT 0
+- tau 5 abc: Stage 1 IN 0.8456 OUT 0.0151 | 6D IN 0.8476 OUT 0.0206 | contradictions 0 (IN/OUT 0, OUT/IN 0), |V|/delta min None median None max None; CONFLICT 0
+- tau 5 abce: Stage 1 IN 0.9932 OUT 0.0000 | 6D IN 0.9940 OUT 0.0001 | contradictions 0 (IN/OUT 0, OUT/IN 0), |V|/delta min None median None max None; CONFLICT 0
+- tau 5 abcde: Stage 1 IN 0.9932 OUT 0.0000 | 6D IN 0.9941 OUT 0.0001 | contradictions 0 (IN/OUT 0, OUT/IN 0), |V|/delta min None median None max None; CONFLICT 0
+- A9 tau 5 (report-only, needs value equality off the zero level set): B3 fires at 0 states, of which 6D IN for {a,b,c,d,e}: 0
+- tau 6 a: Stage 1 IN 0.0251 OUT 0.0168 | 6D IN 0.0264 OUT 0.8051 | contradictions 0 (IN/OUT 0, OUT/IN 0), |V|/delta min None median None max None; CONFLICT 0
+- tau 6 ac: Stage 1 IN 0.8434 OUT 0.0168 | 6D IN 0.8419 OUT 0.0229 | contradictions 0 (IN/OUT 0, OUT/IN 0), |V|/delta min None median None max None; CONFLICT 0
+- tau 6 ab: Stage 1 IN 0.0273 OUT 0.0151 | 6D IN 0.0288 OUT 0.8037 | contradictions 0 (IN/OUT 0, OUT/IN 0), |V|/delta min None median None max None; CONFLICT 0
+- tau 6 abc: Stage 1 IN 0.8456 OUT 0.0151 | 6D IN 0.8474 OUT 0.0207 | contradictions 0 (IN/OUT 0, OUT/IN 0), |V|/delta min None median None max None; CONFLICT 0
+- tau 6 abce: Stage 1 IN 0.9932 OUT 0.0000 | 6D IN 0.9940 OUT 0.0001 | contradictions 0 (IN/OUT 0, OUT/IN 0), |V|/delta min None median None max None; CONFLICT 0
+- tau 6 abcde: Stage 1 IN 0.9932 OUT 0.0000 | 6D IN 0.9941 OUT 0.0001 | contradictions 0 (IN/OUT 0, OUT/IN 0), |V|/delta min None median None max None; CONFLICT 0
+- A9 tau 6 (report-only, needs value equality off the zero level set): B3 fires at 0 states, of which 6D IN for {a,b,c,d,e}: 0
+
+## A6. Zero band on two grids, thin or fat (G42 against G30), classification: PASS
+
+| # | Check | Value | Bound | Result |
+|---|---|---|---|---|
+
+Reported, not scored:
+
+- tau 6 all (of record): a: TIE 0.3172 / 0.2427, r 0.765 -> thin; ac: TIE 0.2737 / 0.2020, r 0.738 -> thin; ab: TIE 0.3179 / 0.2449, r 0.770 -> thin; abc: TIE 0.2683 / 0.2008, r 0.748 -> thin; abce: TIE 0.0328 / 0.0227, r 0.692 -> thin; abcde: TIE 0.0307 / 0.0201, r 0.655 -> thin
+- tau 6 R10: a: TIE 0.3920 / 0.2935, r 0.749 -> thin; ac: TIE 0.3301 / 0.2383, r 0.722 -> thin; ab: TIE 0.3928 / 0.2965, r 0.755 -> thin; abc: TIE 0.3233 / 0.2370, r 0.733 -> thin; abce: TIE 0.0505 / 0.0331, r 0.655 -> thin; abcde: TIE 0.0472 / 0.0292, r 0.619 -> thin
+- tau 2 all: a: TIE 0.2671 / 0.1990, r 0.745 -> thin; ac: TIE 0.2615 / 0.1931, r 0.738 -> thin; ab: TIE 0.2707 / 0.2035, r 0.752 -> thin; abc: TIE 0.2562 / 0.1918, r 0.749 -> thin; abce: TIE 0.0328 / 0.0227, r 0.693 -> thin; abcde: TIE 0.0306 / 0.0201, r 0.655 -> thin
+- tau 2 R10: a: TIE 0.3261 / 0.2371, r 0.727 -> thin; ac: TIE 0.3160 / 0.2280, r 0.721 -> thin; ab: TIE 0.3315 / 0.2437, r 0.735 -> thin; abc: TIE 0.3093 / 0.2266, r 0.733 -> thin; abce: TIE 0.0504 / 0.0330, r 0.655 -> thin; abcde: TIE 0.0471 / 0.0292, r 0.619 -> thin
+- tau 4 all: a: TIE 0.2991 / 0.2263, r 0.757 -> thin; ac: TIE 0.2727 / 0.2014, r 0.739 -> thin; ab: TIE 0.3009 / 0.2295, r 0.763 -> thin; abc: TIE 0.2670 / 0.2000, r 0.749 -> thin; abce: TIE 0.0328 / 0.0227, r 0.693 -> thin; abcde: TIE 0.0307 / 0.0201, r 0.655 -> thin
+- tau 4 R10: a: TIE 0.3700 / 0.2738, r 0.740 -> thin; ac: TIE 0.3288 / 0.2375, r 0.722 -> thin; ab: TIE 0.3719 / 0.2778, r 0.747 -> thin; abc: TIE 0.3217 / 0.2361, r 0.734 -> thin; abce: TIE 0.0505 / 0.0331, r 0.655 -> thin; abcde: TIE 0.0472 / 0.0292, r 0.619 -> thin
+- tau 5 all: a: TIE 0.3085 / 0.2348, r 0.761 -> thin; ac: TIE 0.2733 / 0.2017, r 0.738 -> thin; ab: TIE 0.3097 / 0.2375, r 0.767 -> thin; abc: TIE 0.2677 / 0.2004, r 0.749 -> thin; abce: TIE 0.0328 / 0.0227, r 0.692 -> thin; abcde: TIE 0.0307 / 0.0201, r 0.655 -> thin
+- tau 5 R10: a: TIE 0.3820 / 0.2845, r 0.745 -> thin; ac: TIE 0.3296 / 0.2379, r 0.722 -> thin; ab: TIE 0.3832 / 0.2879, r 0.751 -> thin; abc: TIE 0.3226 / 0.2365, r 0.733 -> thin; abce: TIE 0.0505 / 0.0331, r 0.655 -> thin; abcde: TIE 0.0472 / 0.0292, r 0.619 -> thin
+- rule: h = 0.7531: thin if r <= 0.802, fat if r >= 0.926
+
+## A7. Convergence in horizon, {a,b} and {a,c} (G42, tau = 6, 9, 12): PASS
+
+| # | Check | Value | Bound | Result |
+|---|---|---|---|---|
+| A7.1 | flips (certified IN <-> certified OUT) between tau = 6 and 12, share of real nodes, worst set | 0.000e+00 (ab: flips 0.000e+00, IN 0.0812 -> 0.0857; ac: flips 0.000e+00, IN 0.6977 -> 0.6964) | 0.001 | pass |
+| A7.2 | |change of the IN share| between tau = 6 and 12, worst set | 4.487e-03 | 0.005 (0.5 pp) | pass |
+
+Reported, not scored:
+
+- ab all: IN share at tau 6, 9, 12: 0.0812, 0.0836, 0.0857; flips 6-9 0.000e+00, 9-12 0.000e+00, 6-12 0.000e+00
+- ab R10: IN share at tau 6, 9, 12: 0.0988, 0.1019, 0.1045; flips 6-9 0.000e+00, 9-12 0.000e+00, 6-12 0.000e+00
+- ac all: IN share at tau 6, 9, 12: 0.6977, 0.6969, 0.6964; flips 6-9 0.000e+00, 9-12 0.000e+00, 6-12 0.000e+00
+- ac R10: IN share at tau 6, 9, 12: 0.6435, 0.6427, 0.6421; flips 6-9 0.000e+00, 9-12 0.000e+00, 6-12 0.000e+00
+
+## U7. postproc6d.py: partitions, sections, P diagnostic (7x10, float64): PASS
+
+| # | Check | Value | Bound | Result |
+|---|---|---|---|---|
+| U7.1 | joint histograms against brute force over every full-grid real node | equal (8 histograms (2 regions x 4 deltas), 490000 nodes) | equal | pass |
+| U7.2 | levels, doctrine split, regions inside {a,b,c}\{a}, {a,b,c,e} vs {a,b,c,d,e}: summary vs node by node | equal (at delta 0.05, all: L2 levels {'a': 65946, 'b': 10048, 'c': 350781, 'e': 59865, 'd': 0, 'f': 3360}; doctrine {'a_out': 176, 'a_tie': 1590}; abce/abcde differ 4) | equal | pass |
+| U7.3 | sections at every set and snapshot tau against read_nodes on np.load arrays | bitwise (48 section arrays) | bitwise | pass |
+| U7.4 | tau = 0 sections against targets.set_arrays (the production initial value) | bitwise (12 arrays) | bitwise | pass |
+| U7.5 | P diagnostic against read_nodes on np.load arrays (same nodes) | equal (20000 nodes per snapshot) | equal | pass |
+| U7.6 | Stage 1 labels on the sections: NO_LABEL exactly outside Omega | exact (48 label arrays) | exact | pass |
+
+## U8. sim6d.py: lookup, laws, rollout, stack (9x14, float64): PASS
+
+| # | Check | Value | Bound | Result |
+|---|---|---|---|---|
+| U8.1a | lookup_many vs lookup6d.lookup, / max|V| | 0.000e+00 | 1e-12 | pass |
+| U8.1b | grad3 vs lookup6d differences at +-dphi, / max|V| | 0.000e+00 | 1e-12 | pass |
+| U8.1c | NaN exactly where lookup6d gives NaN | True | True | pass |
+| U8.2 avoid  | rollout6 = sim2v1.rollout (avoid greater threat): {'outcome': True, 't_e': True, 'simul': True, 'left_grid': True} | True | all equal | pass |
+| U8.2 pursue | rollout6 = sim2v1.rollout (pursue nearest): {'outcome': True, 't_e': True, 'simul': True, 'left_grid': True} | True | all equal | pass |
+| U8.3a | Stack6 arrays = snapshot cast to float32; tau 0 = set_arrays | True | bitwise | pass |
+| U8.3b | Stack6.k = nearest stored horizon (Stage 1 Gradients.k rule) | True | exact | pass |
+| U8.4a | O8 classifier on U8.2's runs (breaks) | 0 | 0 | pass |
+| U8.4b | O8 classifier on 6D runs of the six sets (breaks) | 0 | 0 | pass |
+| U8.5 | recorded poses vs simulated pair states (R, wrapped angles) | 4.189e-06 (float32 frames; every frame while both attackers live) | 1e-5 | pass |
+
+Reported, not scored:
+
+- U8.1 states (NaN in lookup6d): 100000 (5000)
+- U8.2 avoid greater threat outcomes: {'a': 65, 'b': 6, 'c': 162, 'e': 55, 'f': 12}
+- U8.2 pursue nearest outcomes: {'a': 137, 'b': 81, 'c': 2, 'e': 7, 'f': 73}
+- U8.4 a outcomes (6D team vs 6D bandit): {'a': 40, 'b': 1, 'c': 98, 'e': 57, 'f': 4}
+- U8.4 a starts IN at one cell / in the set among them: 0 / 0
+- U8.4 ac outcomes (6D team vs 6D bandit): {'a': 35, 'b': 1, 'c': 134, 'e': 20, 'f': 10}
+- U8.4 ac starts IN at one cell / in the set among them: 7 / 7
+- U8.4 ab outcomes (6D team vs 6D bandit): {'a': 35, 'b': 3, 'c': 99, 'e': 57, 'f': 6}
+- U8.4 ab starts IN at one cell / in the set among them: 0 / 0
+- U8.4 abc outcomes (6D team vs 6D bandit): {'a': 47, 'c': 123, 'e': 22, 'f': 8}
+- U8.4 abc starts IN at one cell / in the set among them: 7 / 7
+- U8.4 abce outcomes (6D team vs 6D bandit): {'a': 40, 'c': 133, 'e': 26, 'f': 1}
+- U8.4 abce starts IN at one cell / in the set among them: 86 / 86
+- U8.4 abcde outcomes (6D team vs 6D bandit): {'a': 40, 'c': 133, 'e': 26, 'f': 1}
+- U8.4 abcde starts IN at one cell / in the set among them: 86 / 86
+
+## G8. guarantee: certified IN starts, 6D team law against 6D and Stage 1 bandit laws (G42, tau 6, delta one cell): PASS
+
+| # | Check | Value | Bound | Result |
+|---|---|---|---|---|
+| G8 a | failures (runs outside the set, not separated) | 0 (12560 runs (1000 + 256 starts x 10 laws), 353 separated) | 0 | pass |
+| G8 ac | failures (runs outside the set, not separated) | 0 (12190 runs (1000 + 219 starts x 10 laws), 7087 separated) | 0 | pass |
+| G8 ab | failures (runs outside the set, not separated) | 0 (11470 runs (1000 + 147 starts x 10 laws), 326 separated) | 0 | pass |
+| G8 abc | failures (runs outside the set, not separated) | 0 (11010 runs (1000 + 101 starts x 10 laws), 7080 separated) | 0 | pass |
+| G8 abce | failures (runs outside the set, not separated) | 0 (10140 runs (1000 + 14 starts x 10 laws), 7475 separated) | 0 | pass |
+| G8 abcde | failures (runs outside the set, not separated) | 0 (10140 runs (1000 + 14 starts x 10 laws), 7472 separated) | 0 | pass |
+
+Reported, not scored:
+
+- G8 a by stratum and law: G8/6D: 1000 runs, 0 fail, 40 separated (34 of them outside the set); G8/avoid A1: 1000 runs, 0 fail, 39 separated (34 of them outside the set); G8/avoid A2: 1000 runs, 0 fail, 42 separated (37 of them outside the set); G8/kill A1: 1000 runs, 0 fail, 32 separated (27 of them outside the set); G8/kill A2: 1000 runs, 0 fail, 29 separated (22 of them outside the set); G8/avoid greater threat: 1000 runs, 0 fail, 38 separated (33 of them outside the set); G8/kill weaker: 1000 runs, 0 fail, 29 separated (24 of them outside the set); G8/pursue nearest: 1000 runs, 0 fail, 35 separated (26 of them outside the set); G8/random: 1000 runs, 0 fail, 34 separated (30 of them outside the set); G8/zero: 1000 runs, 0 fail, 35 separated (32 of them outside the set); G8gap/6D: 256 runs, 0 fail, 0 separated (0 of them outside the set); G8gap/avoid A1: 256 runs, 0 fail, 0 separated (0 of them outside the set); G8gap/avoid A2: 256 runs, 0 fail, 0 separated (0 of them outside the set); G8gap/kill A1: 256 runs, 0 fail, 0 separated (0 of them outside the set); G8gap/kill A2: 256 runs, 0 fail, 0 separated (0 of them outside the set); G8gap/avoid greater threat: 256 runs, 0 fail, 0 separated (0 of them outside the set); G8gap/kill weaker: 256 runs, 0 fail, 0 separated (0 of them outside the set); G8gap/pursue nearest: 256 runs, 0 fail, 0 separated (0 of them outside the set); G8gap/random: 256 runs, 0 fail, 0 separated (0 of them outside the set); G8gap/zero: 256 runs, 0 fail, 0 separated (0 of them outside the set)
+- G8 a outcomes: {'a': 12261, 'b': 6, 'c': 199, 'e': 94}
+- G8 a start pools (main, G8gap): 26486, 256 of the candidates
+- G8 ac by stratum and law: G8/6D: 1000 runs, 0 fail, 619 separated (4 of them outside the set); G8/avoid A1: 1000 runs, 0 fail, 899 separated (2 of them outside the set); G8/avoid A2: 1000 runs, 0 fail, 906 separated (6 of them outside the set); G8/kill A1: 1000 runs, 0 fail, 576 separated (11 of them outside the set); G8/kill A2: 1000 runs, 0 fail, 576 separated (8 of them outside the set); G8/avoid greater threat: 1000 runs, 0 fail, 830 separated (0 of them outside the set); G8/kill weaker: 1000 runs, 0 fail, 578 separated (13 of them outside the set); G8/pursue nearest: 1000 runs, 0 fail, 444 separated (15 of them outside the set); G8/random: 1000 runs, 0 fail, 752 separated (4 of them outside the set); G8/zero: 1000 runs, 0 fail, 796 separated (5 of them outside the set); G8gap/6D: 219 runs, 0 fail, 0 separated (0 of them outside the set); G8gap/avoid A1: 219 runs, 0 fail, 31 separated (0 of them outside the set); G8gap/avoid A2: 219 runs, 0 fail, 23 separated (0 of them outside the set); G8gap/kill A1: 219 runs, 0 fail, 0 separated (0 of them outside the set); G8gap/kill A2: 219 runs, 0 fail, 0 separated (0 of them outside the set); G8gap/avoid greater threat: 219 runs, 0 fail, 43 separated (0 of them outside the set); G8gap/kill weaker: 219 runs, 0 fail, 0 separated (0 of them outside the set); G8gap/pursue nearest: 219 runs, 0 fail, 0 separated (0 of them outside the set); G8gap/random: 219 runs, 0 fail, 7 separated (0 of them outside the set); G8gap/zero: 219 runs, 0 fail, 7 separated (0 of them outside the set)
+- G8 ac outcomes: {'a': 2323, 'b': 5, 'c': 9799, 'e': 63}
+- G8 ac start pools (main, G8gap): 841601, 219 of the candidates
+- G8 ab by stratum and law: G8/6D: 1000 runs, 0 fail, 36 separated (28 of them outside the set); G8/avoid A1: 1000 runs, 0 fail, 38 separated (30 of them outside the set); G8/avoid A2: 1000 runs, 0 fail, 38 separated (32 of them outside the set); G8/kill A1: 1000 runs, 0 fail, 30 separated (23 of them outside the set); G8/kill A2: 1000 runs, 0 fail, 27 separated (21 of them outside the set); G8/avoid greater threat: 1000 runs, 0 fail, 36 separated (29 of them outside the set); G8/kill weaker: 1000 runs, 0 fail, 29 separated (22 of them outside the set); G8/pursue nearest: 1000 runs, 0 fail, 31 separated (18 of them outside the set); G8/random: 1000 runs, 0 fail, 31 separated (27 of them outside the set); G8/zero: 1000 runs, 0 fail, 30 separated (27 of them outside the set); G8gap/6D: 147 runs, 0 fail, 0 separated (0 of them outside the set); G8gap/avoid A1: 147 runs, 0 fail, 0 separated (0 of them outside the set); G8gap/avoid A2: 147 runs, 0 fail, 0 separated (0 of them outside the set); G8gap/kill A1: 147 runs, 0 fail, 0 separated (0 of them outside the set); G8gap/kill A2: 147 runs, 0 fail, 0 separated (0 of them outside the set); G8gap/avoid greater threat: 147 runs, 0 fail, 0 separated (0 of them outside the set); G8gap/kill weaker: 147 runs, 0 fail, 0 separated (0 of them outside the set); G8gap/pursue nearest: 147 runs, 0 fail, 0 separated (0 of them outside the set); G8gap/random: 147 runs, 0 fail, 0 separated (0 of them outside the set); G8gap/zero: 147 runs, 0 fail, 0 separated (0 of them outside the set)
+- G8 ab outcomes: {'a': 10989, 'b': 224, 'c': 173, 'e': 84}
+- G8 ab start pools (main, G8gap): 28786, 147 of the candidates
+- G8 abc by stratum and law: G8/6D: 1000 runs, 0 fail, 619 separated (4 of them outside the set); G8/avoid A1: 1000 runs, 0 fail, 897 separated (2 of them outside the set); G8/avoid A2: 1000 runs, 0 fail, 904 separated (5 of them outside the set); G8/kill A1: 1000 runs, 0 fail, 573 separated (10 of them outside the set); G8/kill A2: 1000 runs, 0 fail, 577 separated (8 of them outside the set); G8/avoid greater threat: 1000 runs, 0 fail, 829 separated (0 of them outside the set); G8/kill weaker: 1000 runs, 0 fail, 577 separated (13 of them outside the set); G8/pursue nearest: 1000 runs, 0 fail, 444 separated (10 of them outside the set); G8/random: 1000 runs, 0 fail, 742 separated (1 of them outside the set); G8/zero: 1000 runs, 0 fail, 793 separated (5 of them outside the set); G8gap/6D: 101 runs, 0 fail, 0 separated (0 of them outside the set); G8gap/avoid A1: 101 runs, 0 fail, 34 separated (0 of them outside the set); G8gap/avoid A2: 101 runs, 0 fail, 28 separated (0 of them outside the set); G8gap/kill A1: 101 runs, 0 fail, 0 separated (0 of them outside the set); G8gap/kill A2: 101 runs, 0 fail, 0 separated (0 of them outside the set); G8gap/avoid greater threat: 101 runs, 0 fail, 41 separated (0 of them outside the set); G8gap/kill weaker: 101 runs, 0 fail, 0 separated (0 of them outside the set); G8gap/pursue nearest: 101 runs, 0 fail, 0 separated (0 of them outside the set); G8gap/random: 101 runs, 0 fail, 10 separated (0 of them outside the set); G8gap/zero: 101 runs, 0 fail, 12 separated (0 of them outside the set)
+- G8 abc outcomes: {'a': 1132, 'b': 15, 'c': 9805, 'e': 58}
+- G8 abc start pools (main, G8gap): 847148, 101 of the candidates
+- G8 abce by stratum and law: G8/6D: 1000 runs, 0 fail, 708 separated (0 of them outside the set); G8/avoid A1: 1000 runs, 0 fail, 908 separated (0 of them outside the set); G8/avoid A2: 1000 runs, 0 fail, 903 separated (0 of them outside the set); G8/kill A1: 1000 runs, 0 fail, 628 separated (0 of them outside the set); G8/kill A2: 1000 runs, 0 fail, 627 separated (0 of them outside the set); G8/avoid greater threat: 1000 runs, 0 fail, 874 separated (0 of them outside the set); G8/kill weaker: 1000 runs, 0 fail, 696 separated (0 of them outside the set); G8/pursue nearest: 1000 runs, 0 fail, 517 separated (0 of them outside the set); G8/random: 1000 runs, 0 fail, 781 separated (0 of them outside the set); G8/zero: 1000 runs, 0 fail, 784 separated (0 of them outside the set); G8gap/6D: 14 runs, 0 fail, 1 separated (0 of them outside the set); G8gap/avoid A1: 14 runs, 0 fail, 14 separated (0 of them outside the set); G8gap/avoid A2: 14 runs, 0 fail, 14 separated (0 of them outside the set); G8gap/kill A1: 14 runs, 0 fail, 0 separated (0 of them outside the set); G8gap/kill A2: 14 runs, 0 fail, 0 separated (0 of them outside the set); G8gap/avoid greater threat: 14 runs, 0 fail, 14 separated (0 of them outside the set); G8gap/kill weaker: 14 runs, 0 fail, 0 separated (0 of them outside the set); G8gap/pursue nearest: 14 runs, 0 fail, 0 separated (0 of them outside the set); G8gap/random: 14 runs, 0 fail, 6 separated (0 of them outside the set); G8gap/zero: 14 runs, 0 fail, 0 separated (0 of them outside the set)
+- G8 abce outcomes: {'a': 864, 'c': 7557, 'e': 1719}
+- G8 abce start pools (main, G8gap): 994033, 14 of the candidates
+- G8 abcde by stratum and law: G8/6D: 1000 runs, 0 fail, 708 separated (0 of them outside the set); G8/avoid A1: 1000 runs, 0 fail, 908 separated (0 of them outside the set); G8/avoid A2: 1000 runs, 0 fail, 902 separated (0 of them outside the set); G8/kill A1: 1000 runs, 0 fail, 627 separated (0 of them outside the set); G8/kill A2: 1000 runs, 0 fail, 626 separated (0 of them outside the set); G8/avoid greater threat: 1000 runs, 0 fail, 874 separated (0 of them outside the set); G8/kill weaker: 1000 runs, 0 fail, 695 separated (0 of them outside the set); G8/pursue nearest: 1000 runs, 0 fail, 520 separated (0 of them outside the set); G8/random: 1000 runs, 0 fail, 779 separated (0 of them outside the set); G8/zero: 1000 runs, 0 fail, 784 separated (0 of them outside the set); G8gap/6D: 14 runs, 0 fail, 1 separated (0 of them outside the set); G8gap/avoid A1: 14 runs, 0 fail, 14 separated (0 of them outside the set); G8gap/avoid A2: 14 runs, 0 fail, 14 separated (0 of them outside the set); G8gap/kill A1: 14 runs, 0 fail, 0 separated (0 of them outside the set); G8gap/kill A2: 14 runs, 0 fail, 0 separated (0 of them outside the set); G8gap/avoid greater threat: 14 runs, 0 fail, 14 separated (0 of them outside the set); G8gap/kill weaker: 14 runs, 0 fail, 0 separated (0 of them outside the set); G8gap/pursue nearest: 14 runs, 0 fail, 0 separated (0 of them outside the set); G8gap/random: 14 runs, 0 fail, 6 separated (0 of them outside the set); G8gap/zero: 14 runs, 0 fail, 0 separated (0 of them outside the set)
+- G8 abcde outcomes: {'a': 856, 'c': 7565, 'e': 1719}
+- G8 abcde start pools (main, G8gap): 994052, 14 of the candidates
+
+## C8. converse: certified OUT starts, 6D bandit law against 6D and Stage 1 team laws (G42, tau 6, delta one cell): FAIL
+
+| # | Check | Value | Bound | Result |
+|---|---|---|---|---|
+| C8 a | failures (runs inside the set, not separated) | 0 (12000 runs (1000 + 500 starts x 8 laws), 8279 separated) | 0 | pass |
+| C8 ac | failures (runs inside the set, not separated) | 0 (8728 runs (1000 + 91 starts x 8 laws), 5005 separated) | 0 | pass |
+| C8 ab | failures (runs inside the set, not separated) | 1 (12000 runs (1000 + 500 starts x 8 laws), 8192 separated) | 0 | **FAIL** |
+| C8 abc | failures (runs inside the set, not separated) | 0 (9008 runs (1000 + 126 starts x 8 laws), 5223 separated) | 0 | pass |
+| C8 abce | failures (runs inside the set, not separated) | 0 (832 runs (81 + 23 starts x 8 laws), 0 separated) | 0 | pass |
+| C8 abcde | failures (runs inside the set, not separated) | 0 (832 runs (81 + 23 starts x 8 laws), 0 separated) | 0 | pass |
+
+Reported, not scored:
+
+- C8 a by stratum and law: C8/6D: 1000 runs, 0 fail, 472 separated (4 of them inside the set); C8/kill/kill: 1000 runs, 0 fail, 543 separated (8 of them inside the set); C8/safe/safe: 1000 runs, 0 fail, 994 separated (0 of them inside the set); C8/kill/safe: 1000 runs, 0 fail, 923 separated (6 of them inside the set); C8/safe/kill: 1000 runs, 0 fail, 914 separated (5 of them inside the set); C8/pursue/pursue: 1000 runs, 0 fail, 93 separated (4 of them inside the set); C8/random/random: 1000 runs, 0 fail, 756 separated (1 of them inside the set); C8/straight/straight: 1000 runs, 0 fail, 768 separated (1 of them inside the set); C8inf/6D: 500 runs, 0 fail, 217 separated (1 of them inside the set); C8inf/kill/kill: 500 runs, 0 fail, 295 separated (7 of them inside the set); C8inf/safe/safe: 500 runs, 0 fail, 497 separated (0 of them inside the set); C8inf/kill/safe: 500 runs, 0 fail, 471 separated (5 of them inside the set); C8inf/safe/kill: 500 runs, 0 fail, 469 separated (5 of them inside the set); C8inf/pursue/pursue: 500 runs, 0 fail, 61 separated (7 of them inside the set); C8inf/random/random: 500 runs, 0 fail, 402 separated (1 of them inside the set); C8inf/straight/straight: 500 runs, 0 fail, 404 separated (1 of them inside the set)
+- C8 a outcomes: {'a': 56, 'b': 6, 'c': 11408, 'e': 509, 'f': 21}
+- C8 a start pools (main, C8inf): 804677, 1440284 of the candidates
+- C8 ac by stratum and law: C8/6D: 1000 runs, 0 fail, 443 separated (29 of them inside the set); C8/kill/kill: 1000 runs, 0 fail, 403 separated (28 of them inside the set); C8/safe/safe: 1000 runs, 0 fail, 958 separated (46 of them inside the set); C8/kill/safe: 1000 runs, 0 fail, 665 separated (33 of them inside the set); C8/safe/kill: 1000 runs, 0 fail, 710 separated (33 of them inside the set); C8/pursue/pursue: 1000 runs, 0 fail, 63 separated (24 of them inside the set); C8/random/random: 1000 runs, 0 fail, 734 separated (30 of them inside the set); C8/straight/straight: 1000 runs, 0 fail, 754 separated (31 of them inside the set); C8inf/6D: 91 runs, 0 fail, 5 separated (0 of them inside the set); C8inf/kill/kill: 91 runs, 0 fail, 8 separated (0 of them inside the set); C8inf/safe/safe: 91 runs, 0 fail, 88 separated (0 of them inside the set); C8inf/kill/safe: 91 runs, 0 fail, 47 separated (0 of them inside the set); C8inf/safe/kill: 91 runs, 0 fail, 54 separated (0 of them inside the set); C8inf/pursue/pursue: 91 runs, 0 fail, 0 separated (0 of them inside the set); C8inf/random/random: 91 runs, 0 fail, 37 separated (0 of them inside the set); C8inf/straight/straight: 91 runs, 0 fail, 36 separated (0 of them inside the set)
+- C8 ac outcomes: {'a': 98, 'b': 55, 'c': 156, 'e': 8182, 'f': 237}
+- C8 ac start pools (main, C8inf): 22576, 91 of the candidates
+- C8 ab by stratum and law: C8/6D: 1000 runs, 1 fail, 402 separated (4 of them inside the set); C8/kill/kill: 1000 runs, 0 fail, 545 separated (8 of them inside the set); C8/safe/safe: 1000 runs, 0 fail, 997 separated (0 of them inside the set); C8/kill/safe: 1000 runs, 0 fail, 925 separated (6 of them inside the set); C8/safe/kill: 1000 runs, 0 fail, 915 separated (5 of them inside the set); C8/pursue/pursue: 1000 runs, 0 fail, 93 separated (4 of them inside the set); C8/random/random: 1000 runs, 0 fail, 750 separated (3 of them inside the set); C8/straight/straight: 1000 runs, 0 fail, 768 separated (1 of them inside the set); C8inf/6D: 500 runs, 0 fail, 198 separated (1 of them inside the set); C8inf/kill/kill: 500 runs, 0 fail, 295 separated (7 of them inside the set); C8inf/safe/safe: 500 runs, 0 fail, 497 separated (0 of them inside the set); C8inf/kill/safe: 500 runs, 0 fail, 471 separated (5 of them inside the set); C8inf/safe/kill: 500 runs, 0 fail, 469 separated (5 of them inside the set); C8inf/pursue/pursue: 500 runs, 0 fail, 61 separated (7 of them inside the set); C8inf/random/random: 500 runs, 0 fail, 402 separated (1 of them inside the set); C8inf/straight/straight: 500 runs, 0 fail, 404 separated (1 of them inside the set)
+- C8 ab |V|/delta of failing starts (min, median): 1.454, 1.454
+- C8 ab outcomes: {'a': 59, 'c': 11430, 'e': 500, 'f': 11}
+- C8 ab start pools (main, C8inf): 803190, 1440477 of the candidates
+- C8 abc by stratum and law: C8/6D: 1000 runs, 0 fail, 472 separated (31 of them inside the set); C8/kill/kill: 1000 runs, 0 fail, 430 separated (30 of them inside the set); C8/safe/safe: 1000 runs, 0 fail, 973 separated (49 of them inside the set); C8/kill/safe: 1000 runs, 0 fail, 683 separated (35 of them inside the set); C8/safe/kill: 1000 runs, 0 fail, 734 separated (36 of them inside the set); C8/pursue/pursue: 1000 runs, 0 fail, 69 separated (25 of them inside the set); C8/random/random: 1000 runs, 0 fail, 736 separated (31 of them inside the set); C8/straight/straight: 1000 runs, 0 fail, 754 separated (33 of them inside the set); C8inf/6D: 126 runs, 0 fail, 5 separated (0 of them inside the set); C8inf/kill/kill: 126 runs, 0 fail, 7 separated (0 of them inside the set); C8inf/safe/safe: 126 runs, 0 fail, 113 separated (0 of them inside the set); C8inf/kill/safe: 126 runs, 0 fail, 62 separated (0 of them inside the set); C8inf/safe/kill: 126 runs, 0 fail, 69 separated (0 of them inside the set); C8inf/pursue/pursue: 126 runs, 0 fail, 0 separated (0 of them inside the set); C8inf/random/random: 126 runs, 0 fail, 57 separated (0 of them inside the set); C8inf/straight/straight: 126 runs, 0 fail, 59 separated (0 of them inside the set)
+- C8 abc outcomes: {'a': 106, 'c': 164, 'e': 8442, 'f': 296}
+- C8 abc start pools (main, C8inf): 20331, 126 of the candidates
+- C8 abce by stratum and law: C8/6D: 81 runs, 0 fail, 0 separated (0 of them inside the set); C8/kill/kill: 81 runs, 0 fail, 0 separated (0 of them inside the set); C8/safe/safe: 81 runs, 0 fail, 0 separated (0 of them inside the set); C8/kill/safe: 81 runs, 0 fail, 0 separated (0 of them inside the set); C8/safe/kill: 81 runs, 0 fail, 0 separated (0 of them inside the set); C8/pursue/pursue: 81 runs, 0 fail, 0 separated (0 of them inside the set); C8/random/random: 81 runs, 0 fail, 0 separated (0 of them inside the set); C8/straight/straight: 81 runs, 0 fail, 0 separated (0 of them inside the set); C8inf/6D: 23 runs, 0 fail, 0 separated (0 of them inside the set); C8inf/kill/kill: 23 runs, 0 fail, 0 separated (0 of them inside the set); C8inf/safe/safe: 23 runs, 0 fail, 0 separated (0 of them inside the set); C8inf/kill/safe: 23 runs, 0 fail, 0 separated (0 of them inside the set); C8inf/safe/kill: 23 runs, 0 fail, 0 separated (0 of them inside the set); C8inf/pursue/pursue: 23 runs, 0 fail, 0 separated (0 of them inside the set); C8inf/random/random: 23 runs, 0 fail, 0 separated (0 of them inside the set); C8inf/straight/straight: 23 runs, 0 fail, 0 separated (0 of them inside the set)
+- C8 abce outcomes: {'f': 832}
+- C8 abce start pools (main, C8inf): 81, 23 of the candidates
+- C8 abcde by stratum and law: C8/6D: 81 runs, 0 fail, 0 separated (0 of them inside the set); C8/kill/kill: 81 runs, 0 fail, 0 separated (0 of them inside the set); C8/safe/safe: 81 runs, 0 fail, 0 separated (0 of them inside the set); C8/kill/safe: 81 runs, 0 fail, 0 separated (0 of them inside the set); C8/safe/kill: 81 runs, 0 fail, 0 separated (0 of them inside the set); C8/pursue/pursue: 81 runs, 0 fail, 0 separated (0 of them inside the set); C8/random/random: 81 runs, 0 fail, 0 separated (0 of them inside the set); C8/straight/straight: 81 runs, 0 fail, 0 separated (0 of them inside the set); C8inf/6D: 23 runs, 0 fail, 0 separated (0 of them inside the set); C8inf/kill/kill: 23 runs, 0 fail, 0 separated (0 of them inside the set); C8inf/safe/safe: 23 runs, 0 fail, 0 separated (0 of them inside the set); C8inf/kill/safe: 23 runs, 0 fail, 0 separated (0 of them inside the set); C8inf/safe/kill: 23 runs, 0 fail, 0 separated (0 of them inside the set); C8inf/pursue/pursue: 23 runs, 0 fail, 0 separated (0 of them inside the set); C8inf/random/random: 23 runs, 0 fail, 0 separated (0 of them inside the set); C8inf/straight/straight: 23 runs, 0 fail, 0 separated (0 of them inside the set)
+- C8 abcde outcomes: {'f': 832}
+- C8 abcde start pools (main, C8inf): 81, 23 of the candidates
+
+## O8. outcome classifier on every G8 and C8 run (G42, tau 6, delta one cell): PASS
+
+| # | Check | Value | Bound | Result |
+|---|---|---|---|---|
+| O8 | runs where outcome f differs from both pairs first touching l_B | 0 (110910 runs of G8 and C8, six sets) | 0 | pass |
+
+Reported, not scored:
+
+- O8 a G8 breaks: 0 of 12560 runs
+- O8 a C8 breaks: 0 of 12000 runs
+- O8 ac G8 breaks: 0 of 12190 runs
+- O8 ac C8 breaks: 0 of 8728 runs
+- O8 ab G8 breaks: 0 of 11470 runs
+- O8 ab C8 breaks: 0 of 12000 runs
+- O8 abc G8 breaks: 0 of 11010 runs
+- O8 abc C8 breaks: 0 of 9008 runs
+- O8 abce G8 breaks: 0 of 10140 runs
+- O8 abce C8 breaks: 0 of 832 runs
+- O8 abcde G8 breaks: 0 of 10140 runs
+- O8 abcde C8 breaks: 0 of 832 runs
+
+## K4. custom kernel against hj_reachability 6D (G20, float64, tau = 2, sets a abce): PASS
+
+| # | Check | Value | Bound | Result |
+|---|---|---|---|---|
+| K4.1 | max |V_kernel - V_hjr| over real nodes, every interval end, both sets | 7.383e-13 | 1e-06 absolute | pass |
+| K4.2 | nodes with opposite strict certified classes at delta = 0.585 | 0 | 0 | pass |
+| K4.3 | certified-class differences at delta (one side TIE) | 0 | 0 | pass |
+| K4.4 | no NaN in either solve | 0 | 0 | pass |
+
+Reported, not scored:
+
+- a tau = 0.25: max |V_kernel - V_hjr| 3.020e-14 (of max |V| 9.000e+00); class differences 0; opposite strict 0
+- a tau = 0.50: max |V_kernel - V_hjr| 2.842e-14 (of max |V| 9.000e+00); class differences 0; opposite strict 0
+- a tau = 0.75: max |V_kernel - V_hjr| 7.661e-14 (of max |V| 9.000e+00); class differences 0; opposite strict 0
+- a tau = 1.00: max |V_kernel - V_hjr| 2.112e-13 (of max |V| 9.000e+00); class differences 0; opposite strict 0
+- a tau = 1.25: max |V_kernel - V_hjr| 3.135e-13 (of max |V| 9.000e+00); class differences 0; opposite strict 0
+- a tau = 1.50: max |V_kernel - V_hjr| 2.522e-13 (of max |V| 9.000e+00); class differences 0; opposite strict 0
+- a tau = 1.75: max |V_kernel - V_hjr| 4.108e-13 (of max |V| 9.000e+00); class differences 0; opposite strict 0
+- a tau = 2.00: max |V_kernel - V_hjr| 3.846e-13 (of max |V| 9.000e+00); class differences 0; opposite strict 0
+- a dt: kernel 0.00683625741065, hj euler_step 0.00683625741065 (relative difference 0.0e+00)
+- a wall: kernel 759 s (296 substeps), hj_reachability 18031 s
+- a kernel classes at tau 2 (-1: V < -delta, 0: TIE, 1: V > delta): {'-1': 2496573, '0': 39075358, '1': 61734965}
+- abce tau = 0.25: max |V_kernel - V_hjr| 1.776e-14 (of max |V| 9.000e+00); class differences 0; opposite strict 0
+- abce tau = 0.50: max |V_kernel - V_hjr| 5.040e-14 (of max |V| 9.000e+00); class differences 0; opposite strict 0
+- abce tau = 0.75: max |V_kernel - V_hjr| 1.763e-13 (of max |V| 9.000e+00); class differences 0; opposite strict 0
+- abce tau = 1.00: max |V_kernel - V_hjr| 2.738e-13 (of max |V| 9.000e+00); class differences 0; opposite strict 0
+- abce tau = 1.25: max |V_kernel - V_hjr| 4.088e-13 (of max |V| 9.000e+00); class differences 0; opposite strict 0
+- abce tau = 1.50: max |V_kernel - V_hjr| 5.562e-13 (of max |V| 9.000e+00); class differences 0; opposite strict 0
+- abce tau = 1.75: max |V_kernel - V_hjr| 6.775e-13 (of max |V| 9.000e+00); class differences 0; opposite strict 0
+- abce tau = 2.00: max |V_kernel - V_hjr| 7.383e-13 (of max |V| 9.000e+00); class differences 0; opposite strict 0
+- abce dt: kernel 0.00683625741065, hj euler_step 0.00683625741065 (relative difference 0.0e+00)
+- abce wall: kernel 769 s (296 substeps), hj_reachability 17996 s
+- abce kernel classes at tau 2 (-1: V < -delta, 0: TIE, 1: V > delta): {'-1': 20291, '0': 5453520, '1': 97833085}

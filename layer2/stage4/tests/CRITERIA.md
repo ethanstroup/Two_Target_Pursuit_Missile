@@ -582,3 +582,175 @@ of Predictions §2 apply as written; the report-only list of §3 is reported.
 ## Order
 
 L1 passes before E1–E3 and E4 are scored. Nothing here changes a production array.
+
+
+---
+
+# Part 7. Results after the acceptance tests, and the dashboard's data (registered 2026-12-06, before any run)
+
+Written on 2026-12-06 after every Part 6 test had run, and before `postproc6d.py` ran on any grid,
+stand-in or production. R1, R2, D1 and D2 are **report-only**: their definitions are fixed here,
+and no bar is attached. U7 checks the code that computes them, with exact bars, on stand-in grids.
+Classes are certify6d's (Part 5): IN, TIE, OUT by strict sign at $\delta=c\,\Delta R$, $c=1$ of
+record, swept over $c\in\{0.5,1,2\}$; counts are over the full grid's real nodes with Part 5's
+$\phi_1$ weights, on the regions `all` and `R10`.
+
+## R1. The $L_2$ and $L_5$ partitions and the doctrine region (Formulation v0.4 §5.2–§5.3)
+
+At every $\tau$ where all six sets have a snapshot (G42 and G30: $\tau=2,4,5,6$), the joint class
+of the six sets at each node, kept as a $3^6$-bin histogram. From it:
+- **Levels.** Under $L_2$ the team's guaranteed outcome $o^*$ is the first of a, b, c, e, d whose
+  set ($\{a\}$, $\{a,b\}$, $\{a,b,c\}$, $\{a,b,c,e\}$, $\{a,b,c,d,e\}$) is IN, else f; under $L_5$ the
+  first of a, c, b, e, d with sets $\{a\}$, $\{a,c\}$, $\{a,b,c\}$, $\{a,b,c,e\}$, $\{a,b,c,d,e\}$.
+  A node whose better level's set is TIE carries the tie flag ("$o^*$, or better by a tie or
+  graze"). Reported: the share of each level, clean and tie-flagged.
+- **Doctrine region:** $\{a,b\}$ IN, $\{a,c\}$ IN, $\{a\}$ not IN, split by $\{a\}$ OUT and $\{a\}$ TIE.
+- **Inside $\{a,b,c\}$ IN and $\{a\}$ not IN**, where the two partitions can differ: the shares with
+  both of $\{a,b\}$, $\{a,c\}$ IN, only $\{a,b\}$, only $\{a,c\}$, and neither.
+
+## R2. Where $\{a,b,c,e\}$ and $\{a,b,c,d,e\}$ differ (ColdReview F4.6)
+
+From the same histogram: the count of nodes whose classes differ between the two sets, by class
+pair. F4.6 expects them to differ only on zero level sets, so on the grid only through TIE.
+
+## D1. $P$ symmetry, a diagnostic of A3's result
+
+On $10^7$ random real nodes of each grid (seed 1206, the same nodes for every set and $\tau$), every set and snapshot $\tau$ including 9 and 12: $\max$, mean and
+the 99, 99.9, 99.99 % quantiles of $|V-V\circ P|$; the counts above $0.001$, $0.01$, $0.1$ and 1 times
+$\delta$; the nodes whose class at one cell changes from $x$ to $Px$, and those that flip between IN
+and OUT; the 20 largest differences with their nodes; the count above $0.01\,\delta$ by
+($R_1$ row, $R_2$ row). G42 and G30.
+
+## D2. M1 on G30
+
+The Predictions doc's M1 and M2 statistics on G30 at $\tau=6$ and 4, and on $R\in(10,12]$ at
+$\tau=6$, by the same code as PRED (`pred6d.slice_part`), with G30's $\delta$. Read against PRED's
+G42 values to see whether the valley share moves with resolution. M1's bar is not applied.
+
+## Sections for the dashboard (not a test)
+
+$V$ of every set on the mirror section $x_Q(y)=(y,Rf\,y)$ and the stacked section $x_P(y)=(y,y)$,
+$y$ over every real pair node, at $\tau=0$ (the initial value, from the recipes) and at every
+snapshot $\tau$; Stage 1's labels at the live section nodes for $\tau=2,4,5,6$ with the 6D $\delta$.
+
+## U7. `postproc6d.py` (cloud workspace, stand-in grid $7\times10$, float64)
+
+| # | Check | Pass if |
+|---|---|---|
+| U7.1 | the joint histograms (`all`, `R10`; $c=0.5,1,2$, and $\delta=0.05$ so that every class occurs, as in `harness_accept_brute.py`; $\tau=6$) against a brute-force count over every full-grid real node, read through `indexmaps.half_index` from arrays loaded with `np.load` | equal |
+| U7.2 | R1's levels ($L_2$, $L_5$, clean and tie), doctrine split, the four regions inside $\{a,b,c\}\setminus\{a\}$, and R2's class pairs, from `summary`, against the same quantities computed node by node with separate code | equal |
+| U7.3 | the sections at every set and snapshot $\tau$ against `lookup6d.read_nodes` on the loaded arrays | bitwise |
+| U7.4 | the $\tau=0$ sections against `targets.set_arrays` (the production initial value), read at the section nodes | bitwise |
+| U7.5 | D1's statistics against the same statistics from `read_nodes` on the loaded arrays | equal |
+| U7.6 | Stage 1 labels on the sections: `NO_LABEL` exactly at the nodes outside $\Omega$ | exact |
+
+**After the first run (2026-12-06).** U7.4 failed on the stacked section of the four sets whose
+recipe reads the M5 field: `initial_sections` evaluated $V(x,0)$ at the node itself, while the half
+layout stores, at a node with $\phi_1$ index above $n/2$, the value at its $Rf$ image, and the field's
+lookups are $Rf$-symmetric only to round-off. Fixed in the code (the $\tau=0$ sections are evaluated
+where the layout stores each node, as the snapshots are); no bar changed. Then, before the run of
+record, U7.1 and U7.2 were tightened by adding $\delta=0.05$.
+
+
+---
+
+# Part 8. Simulations under the 6D values (registered 2026-12-06, before any run)
+
+Formulation v0.4 §8 items 5 and 8, deferred on 2026-12-04 and taken up on 2026-12-06 (Ethan). Code
+`sim6d.py`; Stage 1's simulator (`layer2/stage1/sim2v1.py`) supplies the events, the outcome
+table, the pole stepper and the 3D laws, unchanged.
+
+**Laws of a set's value** $V$, at the 2v1 phase's remaining horizon $r=\tau-t$, read from the stored
+horizon nearest $r$ among $\tau=0$ (the initial value, from `targets.set_arrays`) and the snapshots
+2, 4, 5, 6 (sim_m5's rule), held in memory in float32. Reach set: $\sigma_i=-\operatorname{sign}V_{\phi_i}$,
+$\sigma_B=+\operatorname{sign}(V_{\psi_1}+V_{\psi_2})$; avoid set: the opposite signs; ties as sim_m5's
+`sign_min` and `sign_max`. The derivatives are differences of the multilinear lookup at $\pm\Delta\phi$.
+After one attacker is lost the survivor plays the Layer 1 game for $T_c=6$ with Stage 1's 3D laws at
+the continuation's remaining horizon: recipes I and II, the survivor tries to win alone and the
+bandit avoids it; recipes IV and V, the survivor plays to survive and the bandit tries to kill it.
+**Integration** as Stage 1: RK4 with the pole stepper, $\Delta t=2\times10^{-3}$, touches by
+bisection, a simultaneous pattern within $10^{-6}$, $\tau=6$, $T_c=6$. **Grid:** G42 at $\tau=6$,
+$\delta=\Delta R$ (one cell).
+
+## G8. Guarantee (v0.4 §8 item 5, as M5 check 11)
+
+- **Starts, per set:** up to 1000 G42 real nodes drawn uniformly (seed 1207) among those with both
+  pairs in $\Omega$ and the set's 6D class IN at $\tau=6$; and up to 500 more drawn (seed 1209) among
+  nodes that are also UNKNOWN in Stage 1's labels at $\tau=6$ and the 6D $\delta$ (the gap stratum:
+  for $\{a\}$ and $\{a,b\}$ these are cooperation states).
+- **Team:** the set's 6D law. **Bandit:** the set's 6D law, and Stage 1's nine bandit laws
+  (`sim2v1.bandit_suite`, $T=6$).
+- **A failure** is a run whose outcome is not in the set. Runs with a simultaneous pattern or that
+  leave the grid ($R_i\ge12$) are counted and reported separately, as in Stage 1.
+- **Pass:** 0 failures in every set. Reported: failures and separated runs by start stratum, bandit
+  law and $|V|/\delta$ of the start; outcome counts.
+
+## C8. Converse (v0.4 §8 item 5, as M5 check 13)
+
+- **Starts, per set:** up to 1000 nodes with the set's 6D class OUT at $\tau=6$ (seed 1208), and up
+  to 500 that are also UNKNOWN in Stage 1 (seed 1210, the informative stratum).
+- **Bandit:** the set's 6D law. **Team:** the set's 6D law, and seven Stage 1 team laws: both
+  attackers kill; both safe; kill and safe; safe and kill; both pursue (heuristic); both random;
+  both straight (`sim2v1.attacker_sigma` codes, horizon 6).
+- **A failure** is a run whose outcome is in the set; separated runs as for G8.
+- **Pass:** 0 failures in every set; a set with fewer than 20 informative starts is reported as
+  inconclusive, not passed.
+
+## O8. Outcome classifier (v0.4 §8 item 8)
+
+On every run of G8 and C8: outcome f exactly when both pairs' own first touches, up to the end of
+the play, are losses (an $\mathcal{l}_B$ touch without an $\mathcal{l}_A$ touch within $10^{-6}$).
+**Pass:** 0 runs that break it.
+
+## U8. `sim6d.py` (cloud workspace, stand-in grid $9\times14$, float64 snapshots)
+
+| # | Check | Pass if |
+|---|---|---|
+| U8.1 | `grad3` and `lookup_many` (numba, half layout) against `lookup6d.lookup` and its differences at $\pm\Delta\phi$, on $10^5$ random states including the pole rows and the angle wrap | $\le10^{-12}$ of $\max|V|$; NaN exactly where `lookup6d` gives NaN |
+| U8.2 | `rollout6` with Stage 1's laws (team: both kill, horizon 6; bandit: avoid the greater threat, and pursue nearest) against `sim2v1.rollout` from the same 300 starts | outcomes, $t_e$, simultaneous and left-grid flags equal |
+| U8.3 | `Stack6`: each stored horizon equals the snapshot cast to float32, $\tau=0$ equals `targets.set_arrays`, and `k` picks the nearest stored horizon | bitwise; exact |
+| U8.4 | O8's check on U8.2's runs and on 6D runs of every set (200 starts, 6D team against 6D bandit) | 0 breaks |
+| U8.5 | The path record's poses (added 2026-12-06 after U8.1–U8.4 passed, before it ran): each aircraft flown along its exact arc under the step's control, the bandit from the origin heading north; the pair states rebuilt from the poses (`inertial.to_reduced`, attacker first) against the simulated states, every recorded frame of U8.4's six 6D runs while both attackers live | $\le10^{-5}$ in $R_i$ and in each angle (wrapped) |
+
+## The dashboard's engagements (not a test)
+
+For every set, every live node of the mirror and stacked sections (Part 7) at $\tau=6$: the set's
+6D team law against its 6D bandit law, with the continuation, $\Delta t=5\times10^{-3}$, the path
+recorded every $0.05$ until the play ends (the 6D state and the three aircraft's poses, as U8.5).
+
+
+---
+
+# Part 9. K4: the custom kernel against hj_reachability in 6D (registered 2026-12-06, before any run)
+
+Decisions doc §8's K4, with its grid, precision and bound settled here. **Grid G20, not G30.**
+`hj_reachability` holds the state array and the left and right gradient stacks at $(N,6)$, plus
+the dissipation coefficients, so in float64 it needs about 200 B per node: about 27 GB at G20
+($1.35\times10^8$ stored nodes in the full layout) and about 190 GB at G30, beyond one H200 and
+some 10–20 h per set on a CPU node. G20 keeps everything K4 is for: both pairs coupled through the
+shared bandit control, both pairs' pole ghost rows, and the obstacle of a recipe that reads the M5
+field. **Float64,** the production precision, so the bound can be tight. **CPU** for both solves
+(the kernel's CPU build, which G1 and G2 tie to the GPU build; JAX on the CPU, so no GPU build of JAX
+is needed).
+
+**Reference** (`ref_hjr.py`): `hj_reachability` 0.7.0 on an `hj.Grid` built from `grid6d`'s float64
+coordinates with the ghost rows as ordinary rows (extrapolated in $R$ at both ends, periodic in the
+angles); the six-state dynamics of decisions doc §3 as a `ControlAndDisturbanceAffineDynamics`
+(team role: $(\sigma_1,\sigma_2)$ the control, minimizing; $\sigma_B$ the disturbance, maximizing;
+bandit role the reverse); `backwards_reachable_tube`, then the obstacle max and the pole fill of
+pair 1 then pair 2 after every step; `hj.step` per 0.25 interval, CFL 0.75 (the library default).
+**Kernel:** `rk3.CPUBackend`, full layout, float64, `march.March` in the same intervals. **Sets**
+$\{a\}$ (team, recipe I) and $\{a,b,c,e\}$ (bandit, recipe IV). **Horizon** $\tau=2$, compared at
+every interval end on the real nodes (both pairs' ghost rows excluded). $\delta=\Delta R=0.585$.
+
+| # | Check | Pass if |
+|---|---|---|
+| K4.1 | $\max|V_{\text{kernel}}-V_{\text{hjr}}|$, every interval end, both sets | $\le10^{-6}$ absolute |
+| K4.2 | Nodes whose certified classes at $\delta$ are opposite (IN against OUT) | 0 |
+| K4.3 | Nodes whose certified classes at $\delta$ differ at all | 0 |
+| K4.4 | NaN in either solve | 0 |
+
+Reported: the difference per set and interval end, relative to $\max|V|$; `euler_step`'s $\Delta t$
+against `grid6d.dt`; wall times. The bound sits far above float64 round-off (G2 measured
+$10^{-12}$ between two float64 builds of the same scheme at $\tau=2$) and far below anything a
+difference in the scheme would give; it is $10^{-3}$ of the doc's suggested $10^{-3}$.

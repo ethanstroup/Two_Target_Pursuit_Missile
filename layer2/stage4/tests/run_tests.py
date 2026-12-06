@@ -13,6 +13,10 @@ Usage, from anywhere:
     python layer2/stage4/tests/run_tests.py U6         certify6d.py (CPU, ~2 min)
     python layer2/stage4/tests/run_tests.py L1         lookup6d.py (CPU, ~1 min)
     python layer2/stage4/tests/run_tests.py accept     L1 and the acceptance tests A1-A7, E1-E3 (PACE: pace/accept.sbatch)
+    python layer2/stage4/tests/run_tests.py K4         custom kernel vs hj_reachability 6D, G20 float64 (PACE: pace/k4.sbatch)
+    python layer2/stage4/tests/run_tests.py U8         sim6d.py on the 9x14 stand-in (CPU, ~1 min)
+    python layer2/stage4/tests/run_tests.py G8 C8 O8   the Part 8 simulations, scored from $WORK/sims/
+                                                       (PACE: pace/submit_sims.sh)
     python layer2/stage4/tests/run_tests.py K5         stability of the six G30 production runs (reads their
                                                        run records; K5G42 the same on G42)
     python layer2/stage4/tests/run_tests.py all        everything above, in this order
@@ -46,6 +50,7 @@ SCRIPTS = {
     'G2': 'test_g2_float64_gpu.py',
     'P1': 'test_p1_run_set.py',
     'U6': 'test_u6_certify.py',
+    'U7': 'test_u7_postproc.py',
     'L1': 'test_l1_lookup.py',
     'A1': 'test_a1_regression.py',
     'A2': 'test_a2_nesting.py',
@@ -57,6 +62,11 @@ SCRIPTS = {
     'PRED': 'test_pred.py',
     'K5': 'test_k5_stability.py',
     'K5G42': 'test_k5_stability.py',
+    'U8': 'test_u8_sim6d.py',
+    'K4': 'test_k4_reference.py',
+    'G8': 'test_s8_sims.py',
+    'C8': 'test_s8_sims.py',
+    'O8': 'test_s8_sims.py',
 }
 UNIT = ['U1', 'U2', 'U3', 'U4', 'U5']
 

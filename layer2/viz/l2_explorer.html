@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Layer 2 Explorer</title>
+<!-- Layer 0's constants (beta, a, b, Rbar0) when the page sits in the repo; an inline copy otherwise. -->
+<script src="../../layer0/common/barrier.js" onerror="void 0"></script>
+<style>
+  /* Interface tokens follow the Layer 1 explorer (layer1/viz/ell_explorer.html): navy / teal chrome,
+     Segoe UI, quiet borders.  The scientific colors are set in the script. */
+  :root {
+    --ok: #1a7f4b;  --no: #b3261e;
+    --ink: #1d2e40;  --ink2: #526376;  --ink3: #657587;
+    --surface: #f3f5f7;  --panel: #ffffff;  --line: #dce3e9;
+    --accent: #236c70;  --accent-soft: #eaf4f2;  --accent-line: #b5d5cf;  --navy: #183348;
+    --mono: "Cascadia Code", Consolas, ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; padding: 0 20px 14px; background: var(--surface); color: var(--ink);
+         font: 13px/1.45 "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+         -webkit-font-smoothing: antialiased; }
+  button, select { font: inherit; font-size: 12px; min-height: 28px; padding: 4px 10px; border-radius: 6px;
+                   border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; }
+  select { padding-right: 24px; }
+  button { font-weight: 500; transition: background .15s, border-color .15s; }
+  button:hover { background: #edf2f5; border-color: #a6b8c4; }
+  button.on { background: var(--accent-soft); border-color: var(--accent-line); color: #1c5c5e; }
+  button:disabled, select:disabled { opacity: .45; cursor: not-allowed; }
+  :is(button, input, select, [tabindex]):focus-visible { outline: 3px solid #3a8caa; outline-offset: 2px; }
+  input[type=range] { accent-color: var(--accent); cursor: pointer; }
+  .mono, output { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .muted { color: var(--ink3); font-size: 12px; }
+  .ok { color: var(--ok); } .no { color: var(--no); }
+
+  .app-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 0 4px; }
+  .brand { display: flex; align-items: center; gap: 8px; }
+  .brand svg { width: 26px; height: 26px; color: var(--accent); }
+  h1 { font-size: 17px; font-weight: 650; letter-spacing: -.3px; margin: 0; }
+  .project-meta { display: flex; align-items: center; gap: 10px; color: var(--ink3); font-size: 11px; }
+  .layer-badge { border: 1px solid #c8d5de; padding: 1px 7px; border-radius: 5px; font-weight: 650;
+                 color: var(--navy); background: #eaf0f4; }
+  .workspace-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+                   border-bottom: 1px solid #cbd6de; margin-bottom: 8px; }
+  .tabs { display: flex; }
+  .tabs button { display: flex; align-items: center; gap: 7px; border: 0; border-bottom: 3px solid transparent;
+                 border-radius: 0; background: transparent; color: var(--ink2); padding: 8px 14px; min-height: 36px;
+                 font-size: 13px; font-weight: 600; margin-bottom: -1px; white-space: nowrap; }
+  .tabs button:first-child { padding-left: 4px; }
+  .tabs button.on { color: var(--navy); border-bottom-color: var(--accent); }
+  .tabs button:hover { background: #e9eff3; }
+  .tab-number { font: 11px var(--mono); color: var(--ink3); }
+  .tabs button.on .tab-number { color: var(--accent); }
+  .tools { display: flex; gap: 2px; }
+  .tools button { background: transparent; border-color: transparent; }
+  .tools button:hover { background: #e7eef1; }
+  .tools button.on { background: var(--accent-soft); border-color: var(--accent-line); }
+
+  .bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; background: var(--panel);
+         border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+  .bar label { font-size: 11px; font-weight: 600; color: var(--ink2); }
+  .ctl { display: flex; align-items: center; gap: 6px; }
+  .ctl output { font-size: 11.5px; min-width: 4.2em; padding: 4px 6px; border: 1px solid var(--line);
+                border-radius: 6px; background: #f8fafb; text-align: center; }
+  .ctl.grow { flex: 1 1 220px; }
+  .ctl.grow input[type=range] { flex: 1; min-width: 80px; }
+  .seg { display: inline-flex; }
+  .seg button { border-radius: 0; margin-left: -1px; }
+  .seg button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+  .seg button:last-child { border-radius: 0 6px 6px 0; }
+  button.primary { color: #fff; background: var(--navy); border-color: var(--navy); min-width: 74px; }
+  button.primary:hover { background: #274d65; }
+  .meta { display: flex; align-items: center; justify-content: space-between; gap: 4px 16px; min-height: 28px;
+          padding: 4px 2px; color: var(--ink3); font-size: 11px; flex-wrap: wrap; }
+  .meta strong { color: var(--accent); font-weight: 600; }
+  .meta .sel { font-family: var(--mono); color: var(--accent); }
+
+  .work { display: grid; grid-template-columns: minmax(340px, 1fr) minmax(380px, 1.15fr) minmax(300px, .85fr);
+          gap: 10px; align-items: stretch; }
+  @media (max-width: 1250px) { .work { grid-template-columns: 1fr 1fr; } .work .readout-card { grid-column: span 2; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; display: flex;
+          flex-direction: column; min-width: 0; overflow: hidden; }
+  .card h2 { font-size: 12.5px; font-weight: 650; margin: 0; padding: 8px 12px 6px; color: var(--navy);
+             display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .card h2 .sub { font-weight: 400; color: var(--ink3); font-size: 11px; }
+  .card .body { padding: 0 12px 10px; position: relative; }
+  canvas { display: block; width: 100%; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; color: var(--ink2); padding: 6px 12px 10px; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 5px;
+              vertical-align: -2px; border: 1px solid #0002; }
+  .legend .bar-grad { width: 150px; height: 10px; border-radius: 2px; display: inline-block; vertical-align: -1px; }
+  .eng-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 0 12px 8px; }
+  .eng-ctl input[type=range] { flex: 1; min-width: 100px; }
+  .empty-msg { padding: 28px 18px; color: var(--ink3); font-size: 12.5px; text-align: center; }
+  .empty-msg code { font-family: var(--mono); font-size: 11.5px; color: var(--ink2); }
+  table.ro { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  table.ro th, table.ro td { padding: 3px 6px; border-bottom: 1px solid #edf1f4; text-align: left; white-space: nowrap; }
+  table.ro th { color: var(--ink3); font-weight: 600; font-size: 10.5px; text-transform: uppercase; letter-spacing: .3px; }
+  table.ro td.num { font-family: var(--mono); text-align: right; }
+  table.ro tr.cur td { background: var(--accent-soft); }
+  .chip { display: inline-block; min-width: 34px; text-align: center; border-radius: 4px; padding: 0 5px;
+          font-size: 10.5px; font-weight: 650; color: #fff; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: 11.5px; margin: 6px 0 8px; }
+  .kv dt { color: var(--ink3); } .kv dd { margin: 0; font-family: var(--mono); }
+  .section-title { font-size: 11px; font-weight: 650; color: var(--ink2); margin: 10px 0 2px; text-transform: uppercase;
+                   letter-spacing: .3px; }
+  .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(460px, 92vw); background: #fff;
+            border-left: 1px solid var(--line); box-shadow: -8px 0 24px #18334818; padding: 14px 18px;
+            overflow-y: auto; z-index: 20; font-size: 12.5px; }
+  .drawer h3 { margin: 14px 0 6px; font-size: 13px; color: var(--navy); }
+  .drawer .close { position: absolute; top: 10px; right: 12px; }
+  .filelist { font-family: var(--mono); font-size: 11px; color: var(--ink2); white-space: pre-wrap; }
+  body.filedrag .work { outline: 2px dashed var(--accent); outline-offset: 4px; border-radius: 10px; }
+  #tip { position: fixed; pointer-events: none; z-index: 30; background: var(--navy); color: #fff; font-size: 11px;
+         padding: 4px 8px; border-radius: 5px; font-family: var(--mono); display: none; white-space: nowrap; }
+</style>
+</head>
+<body>
+<header class="app-header">
+  <div class="brand">
+    <svg viewBox="0 0 26 26" aria-hidden="true"><path d="M3 20 L9 6 L13 14 L17 4 L23 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>
+    <h1>Layer 2 Explorer</h1>
+  </div>
+  <div class="project-meta"><span>AE 8900</span><span class="layer-badge">Layer 2</span><span>2v1 reach-avoid, 6D</span><span id="gridBadge" class="mono"></span></div>
+</header>
+
+<nav class="workspace-nav">
+  <div class="tabs" role="tablist" id="tabs">
+    <button data-sec="mirror" class="on" role="tab" aria-selected="true" title="x = (y, Rf y): attacker 2 is attacker 1 reflected across the bandit's nose line"><span class="tab-number">S<sub>Q</sub></span>Mirror formation</button>
+    <button data-sec="stacked" role="tab" aria-selected="false" title="x = (y, y): both attackers at the same relative state"><span class="tab-number">S<sub>P</sub></span>Stacked attackers</button>
+  </div>
+  <div class="tools">
+    <button id="btnLoad" title="Load sections_<grid>.npz and LIB_<grid>_<section>_<set>.npz files">Load files…</button>
+    <button id="btnFolder" title="Pick the folder that holds the data files">Load folder…</button>
+    <button id="btnData">Data</button>
+    <button id="btnHelp">Help</button>
+    <button id="btnPng">Export PNG</button>
+    <input type="file" id="fileInput" multiple accept=".npz,.json" hidden>
+    <input type="file" id="folderInput" webkitdirectory multiple hidden>
+  </div>
+</nav>
+
+<div class="bar">
+  <div class="ctl"><label for="setSel">Set</label>
+    <select id="setSel">
+      <option value="a">{a} · reach · clean kill</option>
+      <option value="ab">{a,b} · reach · bandit dead</option>
+      <option value="ac">{a,c} · avoid · no losses</option>
+      <option value="abc">{a,b,c} · avoid</option>
+      <option value="abce">{a,b,c,e} · avoid · one attacker alive</option>
+      <option value="abcde">{a,b,c,d,e} · avoid · not f</option>
+      <option value="L2">Partition L₂</option>
+      <option value="L5">Partition L₅</option>
+    </select></div>
+  <div class="ctl"><label>Color by</label>
+    <div class="seg" id="colorSeg">
+      <button data-c="value" class="on">Margin</button><button data-c="class">Class</button><button data-c="s1">Stage 1</button><button data-c="sim">Simulated</button>
+    </div></div>
+  <div class="ctl"><label for="tauRange">τ</label>
+    <button id="tauDown" aria-label="previous tau">◀</button>
+    <input type="range" id="tauRange" min="0" max="4" step="1" value="4" style="width:110px">
+    <button id="tauUp" aria-label="next tau">▶</button><output id="tauOut">τ = 6</output></div>
+  <div class="ctl"><label>Slice</label>
+    <div class="seg" id="axisSeg"><button data-a="R" class="on">R fixed</button><button data-a="phi">φ fixed</button><button data-a="psi">ψ fixed</button></div></div>
+  <div class="ctl grow"><input type="range" id="slicePos" min="0" max="40" value="10" aria-label="slice position">
+    <output id="sliceOut">R = –</output></div>
+</div>
+
+<div class="meta">
+  <p id="statusLine">No data yet. Load the files with “Load files…”, “Load folder…”, or drop them on the page.</p>
+  <p class="sel" id="selLine">no state selected</p>
+</div>
+
+<main class="work">
+  <section class="card">
+    <h2><span id="mapTitle">Slice</span><span class="sub" id="mapSub"></span></h2>
+    <div class="body"><canvas id="mapCanvas" height="520" tabindex="0" aria-label="slice map; click a cell to select a start"></canvas></div>
+    <div class="legend" id="mapLegend"></div>
+  </section>
+  <section class="card">
+    <h2><span>Engagement</span><span class="sub" id="engSub">6D team law against 6D bandit law, τ = 6, T<sub>c</sub> = 6</span></h2>
+    <div class="eng-ctl">
+      <button id="engPlay" class="primary" disabled>Play</button>
+      <input type="range" id="engTime" min="0" max="1000" value="0" disabled aria-label="engagement time">
+      <output id="engTimeOut" class="mono">t = –</output>
+      <select id="engSpeed" title="playback speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+      <div class="seg" id="frameSeg"><button data-f="world" class="on" title="as flown; the bandit starts at the origin heading north">World</button><button data-f="bandit" title="the bandit's body frame, nose up">Bandit frame</button></div>
+    </div>
+    <div class="body"><canvas id="planCanvas" height="430"></canvas></div>
+    <div class="body"><canvas id="rangeCanvas" height="120"></canvas></div>
+    <div class="legend" id="engLegend"></div>
+  </section>
+  <section class="card readout-card">
+    <h2><span>Selected start</span><span class="sub" id="roSub"></span></h2>
+    <div class="body" id="readout"><div class="empty-msg">Click a cell of the slice to select a start. Arrow keys move the selection; space plays the engagement.</div></div>
+  </section>
+</main>
+
+<aside class="drawer" id="dataDrawer" hidden>
+  <button class="close" data-close="dataDrawer">Close</button>
+  <h3>Data</h3>
+  <p>The page reads files written by <span class="mono">layer2/stage4</span> on PACE:</p>
+  <ul>
+    <li><span class="mono">sections_&lt;grid&gt;.npz</span> (and its <span class="mono">.json</span>): <span class="mono">postproc6d.py</span>, from <span class="mono">$WORK/post/</span>. The value of each set on both sections at every stored τ, the live mask (Ω for both pairs), and Stage 1's labels.</li>
+    <li><span class="mono">LIB_&lt;grid&gt;_&lt;section&gt;_&lt;set&gt;.npz</span>: <span class="mono">simrun6d.py</span>, from <span class="mono">$WORK/sims/</span>. One engagement per live section node and set: 6D team law against 6D bandit law from τ = 6, the poses of the three aircraft every 0.05.</li>
+  </ul>
+  <p>On the laptop they are in <span class="mono">layer2/stage4/data/</span> (<span class="mono">post/</span> and <span class="mono">sims/</span>, copied by <span class="mono">pace/pull_from_pace.py</span>): use “Load folder…” on that folder, which reads its subfolders and, when it holds several grids, opens the library files’ grid (else <span class="mono">?grid=</span>, else G42). Or select or drop the files. Library files are read lazily: only the selected engagement is read from disk, so the 12 files (a few GB at G42) never sit in memory. Served over http, the page loads the sections file from <span class="mono">data/</span> next to it by itself (add <span class="mono">?grid=G30</span> for another grid); the library files still come through “Load folder…”, so that they are read lazily.</p>
+  <h3>Loaded</h3>
+  <div class="filelist" id="fileList">nothing yet</div>
+</aside>
+
+<aside class="drawer" id="helpDrawer" hidden>
+  <button class="close" data-close="helpDrawer">Close</button>
+  <h3>What is shown</h3>
+  <p><b>The 6D state</b> is <span class="mono">x = (R₁, φ₁, ψ₁, R₂, φ₂, ψ₂)</span>: pair i is attacker Aᵢ against the bandit B, with φᵢ the attacker's angle and ψᵢ the bandit's angle (0 = pointing at the other). Two 3D sections of it are stored at every grid node:</p>
+  <ul>
+    <li><b>Mirror formation</b> S<sub>Q</sub>: <span class="mono">x = (y, Rf y)</span>, attacker 2 the reflection of attacker 1 across the bandit's line of flight.</li>
+    <li><b>Stacked attackers</b> S<sub>P</sub>: <span class="mono">x = (y, y)</span>, both attackers at the same relative state.</li>
+  </ul>
+  <p>Each is parametrized by pair 1's <span class="mono">y = (R, φ, ψ)</span>. The slice map shows one plane of that cube: R fixed, φ fixed, or ψ fixed.</p>
+  <h3>Sets and colors</h3>
+  <ul>
+    <li><b>Margin</b>: the value divided by δ (one cell, ΔR), signed so that a margin above +1 means the team is certified to force the outcome into the set (IN), below −1 that it cannot (OUT), and in between the tie band.</li>
+    <li><b>Class</b>: IN, TIE, OUT at δ.</li>
+    <li><b>Stage 1</b>: the pairwise bounds' label for the same state (τ ≥ 2): IN, TIE, UNKNOWN (the gap), OUT, CONFLICT.</li>
+    <li><b>Simulated</b>: the outcome of the library engagement from that node under the set's laws (τ = 6). A dot marks a run that left the grid (R ≥ 12) or had a simultaneous event.</li>
+    <li><b>Partitions L₂, L₅</b>: the best outcome the team is certified to guarantee under each ordering, from the six classes; hatched where a better level is only tied.</li>
+  </ul>
+  <p>Outcomes: <b>a</b> clean kill · <b>b</b> bandit dead, one attacker lost · <b>c</b> no losses · <b>d</b> all lost · <b>e</b> one attacker lost, bandit survives · <b>f</b> bandit takes both.</p>
+  <h3>The engagement</h3>
+  <p>Both sides fly the bang-bang laws of the selected set's value (reach set: team minimizes; avoid set: team maximizes), read at the stored horizon nearest the time left in the 2v1 phase. After an attacker is lost the survivor plays the 1v1 game for T<sub>c</sub> = 6 with Layer 1's laws. Sectors are the weapon envelopes; a sector darkens when its target is inside it. Partition views play the engagement of {a,b}.</p>
+  <h3>Keys</h3>
+  <p>Arrow keys move the selection in the slice · Page Up / Page Down move the slice · Space plays or pauses · Esc closes a drawer.</p>
+</aside>
+<div id="tip"></div>
+
+<script>
+'use strict';
+/* ===========================================================================
+   Layer 2 Explorer.  Reads postproc6d.py's sections file and simrun6d.py's
+   engagement library; draws a slice of a 3D section, and plays the engagement
+   from a selected node.  No library dependencies; one file.
+   =========================================================================== */
+var PI = Math.PI, TWO_PI = 2 * PI;
+var INLINE = { beta: PI / 4, a: 0.55, b: 0.30, Rbar0: 3 + PI };
+var CONST = (window.Barrier && window.Barrier.PARAMS) ? window.Barrier.PARAMS : INLINE;
+var FONT = '-apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+var SETS = ['a', 'ac', 'ab', 'abc', 'abce', 'abcde'];
+var KIND = { a: 'reach', ab: 'reach', ac: 'avoid', abc: 'avoid', abce: 'avoid', abcde: 'avoid' };
+var LEVELS = { L2: [['a', 'a'], ['b', 'ab'], ['c', 'abc'], ['e', 'abce'], ['d', 'abcde']],
+               L5: [['a', 'a'], ['c', 'ac'], ['b', 'abc'], ['e', 'abce'], ['d', 'abcde']] };
+var COL = {
+  IN: '#2f8f6b', TIE: '#ecc85a', OUT: '#c9604f', UNKNOWN: '#ffffff', CONFLICT: '#b0228c', OFF: '#dde3e8',
+  out: { a: '#16525e', b: '#4aa3a6', c: '#9fb3c8', d: '#7b4fa0', e: '#e39a3b', f: '#c03a2b' },
+  A1: '#1f5fa8', A2: '#7a3fb0', B: '#d4600f'
+};
+var OUTCOME_TEXT = { a: 'clean kill', b: 'bandit dead, one attacker lost', c: 'no losses', d: 'all lost',
+                     e: 'one attacker lost, bandit survives', f: 'bandit takes both' };
+var S1CODE = { 1: 'IN', 0: 'TIE', '-1': 'UNKNOWN', '-2': 'OUT', '-3': 'CONFLICT', 127: 'OFF' };
+
+var S = {
+  sec: 'mirror', set: 'ab', color: 'value', axis: 'R', pos: 10, tauIdx: 0,
+  data: null,           // { grid, n_R, n, R, phi, delta, arrays, sets{set: [taus]} }
+  libFiles: {},         // 'mirror_ab' -> { file (Blob), lz (lazy npz), summary }
+  sel: null,            // { a, k, l }
+  eng: null,            // loaded engagement
+  t: 0, playing: false, frame: 'world', files: []
+};
+
+/* ---------------------------------------------------------------- npz ---- */
+function u16(dv, o) { return dv.getUint16(o, true); }
+function u32(dv, o) { return dv.getUint32(o, true); }
+function u64(dv, o) { return dv.getUint32(o, true) + 4294967296 * dv.getUint32(o + 4, true); }
+async function blobBytes(blob, a, b) { return await blob.slice(a, b).arrayBuffer(); }
+async function inflateRaw(bytes) {
+  if (typeof DecompressionStream === 'undefined') throw new Error('this browser cannot inflate compressed .npz data');
+  var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return await new Response(stream).arrayBuffer();
+}
+/* The central directory of a zip held in a Blob, reading only its tail. */
+async function zipDirectory(blob) {
+  var n = blob.size, tailLen = Math.min(n, 65536 + 22 + 20 + 56), tail = await blobBytes(blob, n - tailLen, n);
+  var dv = new DataView(tail), eocd = -1, base = n - tailLen;
+  for (var o = tail.byteLength - 22; o >= 0; o--) if (u32(dv, o) === 0x06054b50) { eocd = o; break; }
+  if (eocd < 0) throw new Error('not a zip / .npz file');
+  var count = u16(dv, eocd + 10), cdSize = u32(dv, eocd + 12), cdOff = u32(dv, eocd + 16);
+  if (count === 0xFFFF || cdOff === 0xFFFFFFFF || cdSize === 0xFFFFFFFF) {
+    var loc = eocd - 20;
+    if (loc < 0 || u32(dv, loc) !== 0x07064b50) throw new Error('zip64 locator missing');
+    var z = u64(dv, loc + 8) - base, zdv = dv;
+    if (z < 0) { var zb = await blobBytes(blob, z + base, z + base + 56); zdv = new DataView(zb); z = 0; }
+    count = u64(zdv, z + 32); cdSize = u64(zdv, z + 40); cdOff = u64(zdv, z + 48);
+  }
+  var cd = await blobBytes(blob, cdOff, cdOff + cdSize), cv = new DataView(cd), p = 0, out = [], dec = new TextDecoder();
+  for (var i = 0; i < count; i++) {
+    if (u32(cv, p) !== 0x02014b50) throw new Error('bad central directory entry ' + i);
+    var method = u16(cv, p + 10), csize = u32(cv, p + 20), usize = u32(cv, p + 24);
+    var nl = u16(cv, p + 28), el = u16(cv, p + 30), cl = u16(cv, p + 32), loff = u32(cv, p + 42);
+    var name = dec.decode(new Uint8Array(cd, p + 46, nl));
+    for (var e = p + 46 + nl, eEnd = e + el; e + 4 <= eEnd; e += 4 + u16(cv, e + 2)) {
+      if (u16(cv, e) !== 1) continue;
+      var q = e + 4;
+      if (usize === 0xFFFFFFFF) { usize = u64(cv, q); q += 8; }
+      if (csize === 0xFFFFFFFF) { csize = u64(cv, q); q += 8; }
+      if (loff === 0xFFFFFFFF) { loff = u64(cv, q); q += 8; }
+    }
+    out.push({ name: name.replace(/\.npy$/, ''), method: method, csize: csize, usize: usize, loff: loff });
+    p += 46 + nl + el + cl;
+  }
+  return out;
+}
+var DTYPES = { '<f8': Float64Array, '<f4': Float32Array, '<i8': 'i8', '<i4': Int32Array, '<i2': Int16Array,
+               '|i1': Int8Array, '|u1': Uint8Array, '|b1': Uint8Array, '<u4': Uint32Array };
+function npyHeader(bytes, name) {
+  var b = new Uint8Array(bytes);
+  if (b[0] !== 0x93 || String.fromCharCode(b[1], b[2], b[3], b[4], b[5]) !== 'NUMPY') throw new Error(name + ': not .npy');
+  var dv = new DataView(bytes), major = b[6], hl = major === 1 ? u16(dv, 8) : u32(dv, 8), h0 = major === 1 ? 10 : 12;
+  var head = new TextDecoder('latin1').decode(b.subarray(h0, h0 + hl));
+  var descr = (head.match(/'descr'\s*:\s*'([^']*)'/) || [])[1];
+  var fort = (head.match(/'fortran_order'\s*:\s*(True|False)/) || [])[1];
+  var shp = (head.match(/'shape'\s*:\s*\(([^)]*)\)/) || [])[1];
+  if (!descr || !fort || shp === undefined) throw new Error(name + ': unreadable .npy header');
+  if (fort === 'True') throw new Error(name + ': Fortran order');
+  var shape = shp.split(',').map(function (s) { return s.trim(); }).filter(Boolean).map(Number);
+  var item = /^<U(\d+)$/.test(descr) ? 4 * +descr.slice(2) : descr === '<i8' || descr === '<f8' ? 8 :
+             descr === '<f4' || descr === '<i4' || descr === '<u4' ? 4 : descr === '<i2' ? 2 : 1;
+  return { descr: descr, shape: shape, size: shape.reduce(function (a, c) { return a * c; }, 1), item: item, off: h0 + hl };
+}
+function typed(descr, ab) {
+  if (/^<U\d+$/.test(descr)) {
+    var w = +descr.slice(2), cp = new Uint32Array(ab), out = [], i, j;
+    for (i = 0; i < cp.length; i += w) {
+      var s = '';
+      for (j = 0; j < w && cp[i + j]; j++) s += String.fromCodePoint(cp[i + j]);
+      out.push(s);
+    }
+    return out;
+  }
+  var T = DTYPES[descr];
+  if (!T) throw new Error('dtype ' + descr + ' not supported');
+  if (T === 'i8') {
+    var v = new DataView(ab), n = ab.byteLength / 8, r = new Float64Array(n);
+    for (var k = 0; k < n; k++) r[k] = v.getUint32(8 * k, true) + 4294967296 * v.getInt32(8 * k + 4, true);
+    return r;
+  }
+  return new T(ab);
+}
+/* A lazily read .npz in a Blob: the directory and each array's header; data on request. */
+async function lazyNpz(blob) {
+  var dir = await zipDirectory(blob), arrays = {};
+  for (var i = 0; i < dir.length; i++) {
+    var e = dir[i], lh = new DataView(await blobBytes(blob, e.loff, e.loff + 30));
+    if (u32(lh, 0) !== 0x04034b50) throw new Error('bad local header for ' + e.name);
+    var start = e.loff + 30 + u16(lh, 26) + u16(lh, 28);
+    if (e.method !== 0) { arrays[e.name] = { compressed: true, start: start, csize: e.csize }; continue; }
+    var hb = await blobBytes(blob, start, Math.min(start + 4096, start + e.csize));
+    var h = npyHeader(hb, e.name);
+    arrays[e.name] = { start: start, data: start + h.off, descr: h.descr, shape: h.shape, size: h.size, item: h.item };
+  }
+  return { blob: blob, arrays: arrays };
+}
+async function readArray(lz, name, i0, i1) {
+  var a = lz.arrays[name];
+  if (!a) throw new Error('no array ' + name);
+  if (a.compressed) {
+    if (!a.full) {
+      var ab = await inflateRaw(await blobBytes(lz.blob, a.start, a.start + a.csize)), h = npyHeader(ab, name);
+      a.full = typed(h.descr, ab.slice(h.off)); a.shape = h.shape; a.size = h.size;
+    }
+    return i0 === undefined ? a.full : a.full.slice(i0, i1);
+  }
+  if (i0 === undefined) { i0 = 0; i1 = a.size; }
+  return typed(a.descr, await blobBytes(lz.blob, a.data + i0 * a.item, a.data + i1 * a.item));
+}
+
+/* ---------------------------------------------------------------- data --- */
+function tauTag(t) { return String(t).replace('.', 'p'); }
+async function loadSections(file) {
+  var lz = await lazyNpz(file), names = Object.keys(lz.arrays), arrays = {};
+  for (var i = 0; i < names.length; i++) {
+    var nm = names[i];
+    if (nm === 'R' || nm === 'phi' || /^live_/.test(nm) || /^(mirror|stacked)_/.test(nm) || /^s1_/.test(nm))
+      arrays[nm] = await readArray(lz, nm);
+  }
+  var shape = lz.arrays['live_mirror'].shape, sets = {};
+  names.forEach(function (nm) {
+    var m = nm.match(/^mirror_([a-e]+)_tau([0-9p]+)$/);
+    if (m) (sets[m[1]] = sets[m[1]] || []).push(+m[2].replace('p', '.'));
+  });
+  Object.keys(sets).forEach(function (s) { sets[s].sort(function (x, y) { return x - y; }); });
+  var R = arrays.R, dR = R.length > 1 ? R[1] - R[0] : 1;
+  var grid = (file.name.match(/sections_(.+)\.npz$/) || [])[1] || '?';
+  return { grid: grid, nR: shape[0], n: shape[1], R: R, phi: arrays.phi, delta: S.manifest ? S.manifest.delta : dR,
+           arrays: arrays, sets: sets };
+}
+async function loadLib(file) {
+  var m = file.name.match(/^LIB_(.+)_(mirror|stacked)_([a-e]+)\.npz$/);
+  var lz = await lazyNpz(file);
+  var summary = {};
+  for (var k of ['node', 'outcome', 't_e', 't_end', 'simul', 'left_grid', 'touch', 't_touch', 'offsets'])
+    summary[k] = await readArray(lz, k);
+  var meta = {};
+  try { meta = JSON.parse((await readArray(lz, 'meta'))[0]); } catch (e) { /* older file */ }
+  var nTot = S.data ? S.data.nR * S.data.n * S.data.n : (meta.section_shape ? meta.section_shape.reduce(function (a, c) { return a * c; }, 1) : 0);
+  var at = new Int32Array(nTot).fill(-1);
+  for (var i = 0; i < summary.node.length; i++) at[summary.node[i]] = i;
+  return { key: m[2] + '_' + m[3], grid: m[1], lz: lz, s: summary, at: at, meta: meta, name: file.name };
+}
+function nameGrid(f, re) { var m = f.name.match(re); return m ? m[1] : null; }
+function pickGrid(list) {
+  /* The grid to open when the files hold sections of several grids (a whole data folder): the library
+     files' grid, else ?grid=, else G42, else the first. */
+  var have = list.map(function (f) { return nameGrid(f, /^sections_(.+)\.npz$/); }).filter(Boolean);
+  if (have.length < 2) return have[0] || null;
+  var lib = list.map(function (f) { return nameGrid(f, /^LIB_(.+)_(?:mirror|stacked)_[a-e]+\.npz$/); }).filter(Boolean)[0];
+  var want = [lib, new URLSearchParams(location.search).get('grid'), 'G42'];
+  for (var i = 0; i < want.length; i++) if (want[i] && have.indexOf(want[i]) >= 0) return want[i];
+  return have[0];
+}
+async function addFiles(files) {
+  var list = Array.prototype.slice.call(files), msgs = [], grid = pickGrid(list);
+  var man = list.filter(function (f) { return f.name === 'sections_' + grid + '.json'; })[0];
+  if (man) { S.manifest = JSON.parse(await man.text()); msgs.push(man.name); }
+  var sec = list.filter(function (f) { return f.name === 'sections_' + grid + '.npz'; })[0];
+  if (sec) {
+    status('reading ' + sec.name + ' …');
+    S.data = await loadSections(sec); msgs.push(sec.name);
+    S.libFiles = {};                                            // a new grid drops old library files
+    S.pos = Math.floor(S.data.nR / 2);
+    S.tauIdx = Math.max(0, tausOf(S.set).indexOf(6));          // open on the tau of record
+  }
+  var libs = list.filter(function (f) { return /^LIB_.+_(mirror|stacked)_[a-e]+\.npz$/.test(f.name); });
+  for (var i = 0; i < libs.length; i++) {
+    status('indexing ' + libs[i].name + ' …');
+    try {
+      var L = await loadLib(libs[i]);
+      if (S.data && L.grid !== S.data.grid) { msgs.push(libs[i].name + ' (grid ' + L.grid + ' ≠ ' + S.data.grid + ', skipped)'); continue; }
+      S.libFiles[L.key] = L; msgs.push(libs[i].name);
+    } catch (e) { msgs.push(libs[i].name + ': ' + e.message); }
+  }
+  S.files = S.files.concat(msgs);
+  S.eng = null;
+  syncAll();
+  if (S.sel) selectNode(S.sel.a, S.sel.k, S.sel.l);
+}
+async function autoLoad() {
+  if (location.protocol === 'file:') return;
+  try {
+    var grid = new URLSearchParams(location.search).get('grid') || 'G42', base = 'data/', got = [];
+    async function fetchFile(name) {
+      var r = await fetch(base + name);
+      if (!r.ok) return null;
+      var b = await r.blob(); return new File([b], name);
+    }
+    var man = await fetchFile('sections_' + grid + '.json'), sec = await fetchFile('sections_' + grid + '.npz');
+    if (!sec) return;
+    got.push(man, sec);                    // library files (GB) are not fetched whole: load them with "Load folder…"
+    await addFiles(got.filter(Boolean));
+  } catch (e) { /* not served with data next to it */ }
+}
+
+/* ----------------------------------------------------------- geometry --- */
+function wrapA(a) { a = (a + PI) % TWO_PI; if (a < 0) a += TWO_PI; return a - PI; }
+function flat(a, k, l) { var n = S.data.n; return (a * n + k) * n + l; }
+function rf(k) { var n = S.data.n; return (n - k) % n; }
+function nodeState(a, k, l) {
+  var D = S.data, y = [D.R[a], D.phi[k], D.phi[l]];
+  var z = S.sec === 'mirror' ? [D.R[a], D.phi[rf(k)], D.phi[rf(l)]] : y.slice();
+  return y.concat(z);
+}
+function tausOf(set) {
+  if (!S.data) return [0, 2, 4, 5, 6];
+  if (set === 'L2' || set === 'L5') return SETS.reduce(function (acc, s) {
+    return acc.filter(function (t) { return (S.data.sets[s] || []).indexOf(t) >= 0; }); }, S.data.sets.a || [0, 2, 4, 5, 6]);
+  return S.data.sets[set] || [];
+}
+function curTau() { var t = tausOf(S.set); return t.length ? t[Math.min(S.tauIdx, t.length - 1)] : 6; }
+function valueArr(set, tau) { return S.data && S.data.arrays[S.sec + '_' + set + '_tau' + tauTag(tau)]; }
+function s1Arr(set, tau) { return S.data && S.data.arrays['s1_' + S.sec + '_' + set + '_tau' + tauTag(tau)]; }
+function liveArr() { return S.data && S.data.arrays['live_' + S.sec]; }
+function margin(set, v) { return (KIND[set] === 'reach' ? -v : v) / S.data.delta; }
+function classOf(set, v) { var m = margin(set, v); return m > 1 ? 'IN' : m < -1 ? 'OUT' : 'TIE'; }
+function levelAt(L, idx, tau) {
+  var order = LEVELS[L], tie = false;
+  for (var q = 0; q < order.length; q++) {
+    var arr = valueArr(order[q][1], tau);
+    if (!arr) return null;
+    var c = classOf(order[q][1], arr[idx]);
+    if (c === 'IN') return { level: order[q][0], tie: tie };
+    if (c === 'TIE') tie = true;
+  }
+  return { level: 'f', tie: tie };
+}
+function engSet() { return (S.set === 'L2' || S.set === 'L5') ? 'ab' : S.set; }
+function lib() { return S.libFiles[S.sec + '_' + engSet()]; }
+
+/* -------------------------------------------------------------- colors --- */
+function hexRgb(h) { return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }
+function mix(c0, c1, t) { var a = hexRgb(c0), b = hexRgb(c1);
+  return 'rgb(' + [0, 1, 2].map(function (i) { return Math.round(a[i] + (b[i] - a[i]) * t); }).join(',') + ')'; }
+/* Margin: OUT side warm, IN side teal, the tie band |m| <= 1 pale, saturating at |m| = 4. */
+function marginColor(m) {
+  if (!isFinite(m)) return '#888';
+  if (m >= 1) return mix('#cfe8df', '#155e4a', Math.min(1, (m - 1) / 3));
+  if (m <= -1) return mix('#f3d3cc', '#8e2a1d', Math.min(1, (-m - 1) / 3));
+  return m >= 0 ? mix('#fbf3d6', '#e4efe9', m) : mix('#fbf3d6', '#f6e4de', -m);
+}
+function cellColor(idx) {
+  var live = liveArr();
+  if (!live[idx]) return { fill: COL.OFF };
+  var tau = curTau();
+  if (S.set === 'L2' || S.set === 'L5') {
+    var lv = levelAt(S.set, idx, tau);
+    return lv ? { fill: COL.out[lv.level], hatch: lv.tie } : { fill: '#888' };
+  }
+  if (S.color === 'value') return { fill: marginColor(margin(S.set, valueArr(S.set, tau)[idx])) };
+  if (S.color === 'class') return { fill: COL[classOf(S.set, valueArr(S.set, tau)[idx])] };
+  if (S.color === 's1') {
+    var a = s1Arr(S.set, tau);
+    return a ? { fill: COL[S1CODE[a[idx]]] || '#888' } : { fill: '#bbb', none: true };
+  }
+  var L = lib();
+  if (!L) return { fill: '#e9edf0', none: true };
+  var e = L.at[idx];
+  if (e < 0) return { fill: '#888' };
+  return { fill: COL.out[L.s.outcome[e]] || '#888', dot: L.s.simul[e] || L.s.left_grid[e] };
+}
+
+/* ---------------------------------------------------------- slice map --- */
+var MAP = { cells: null };
+function axisLayout() {
+  var D = S.data;
+  if (S.axis === 'R') return { nx: D.n, ny: D.n, xl: 'φ', yl: 'ψ', xAng: true, yAng: true,
+    at: function (i, j) { return [S.pos, i, j]; }, xv: D.phi, yv: D.phi };
+  if (S.axis === 'phi') return { nx: D.n, ny: D.nR, xl: 'ψ', yl: 'R', xAng: true, yAng: false,
+    at: function (i, j) { return [j, S.pos, i]; }, xv: D.phi, yv: D.R };
+  return { nx: D.n, ny: D.nR, xl: 'φ', yl: 'R', xAng: true, yAng: false,
+    at: function (i, j) { return [j, i, S.pos]; }, xv: D.phi, yv: D.R };
+}
+function sizeCanvas(c) {
+  var dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = +c.getAttribute('height');
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); c.style.height = h + 'px'; }
+  var g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { g: g, w: w, h: h };
+}
+function piLabel(v) { var q = Math.round(v / (PI / 2)); return ({ '-2': '−π', '-1': '−π/2', '0': '0', '1': 'π/2', '2': 'π' })[q]; }
+function drawMap() {
+  var c = document.getElementById('mapCanvas'), z = sizeCanvas(c), g = z.g;
+  g.clearRect(0, 0, z.w, z.h);
+  if (!S.data) { emptyCanvas(g, z, 'Load sections_<grid>.npz to see the sections.'); MAP.cells = null; return; }
+  var L = axisLayout(), padL = 44, padB = 34, padT = 8, padR = 8;
+  var cw = Math.min((z.w - padL - padR) / L.nx, (z.h - padT - padB) / L.ny), W = cw * L.nx, H = cw * L.ny;
+  var x0 = padL + (z.w - padL - padR - W) / 2, y0 = padT;
+  MAP.cells = { x0: x0, y0: y0, cw: cw, L: L };
+  for (var i = 0; i < L.nx; i++) for (var j = 0; j < L.ny; j++) {
+    var ix = L.at(i, j), idx = flat(ix[0], ix[1], ix[2]), cc = cellColor(idx);
+    var px = x0 + i * cw, py = y0 + (L.ny - 1 - j) * cw;
+    g.fillStyle = cc.fill; g.fillRect(px, py, cw + 0.5, cw + 0.5);
+    if (cc.hatch) { g.strokeStyle = 'rgba(255,255,255,0.75)'; g.lineWidth = 1; g.beginPath();
+      g.moveTo(px, py + cw); g.lineTo(px + cw, py); g.stroke(); }
+    if (cc.dot) { g.fillStyle = 'rgba(20,30,40,0.55)'; g.beginPath(); g.arc(px + cw / 2, py + cw / 2, Math.max(1.2, cw * 0.14), 0, TWO_PI); g.fill(); }
+  }
+  g.strokeStyle = '#9aa9b6'; g.lineWidth = 1; g.strokeRect(x0, y0, W, H);
+  // axes
+  g.fillStyle = '#526376'; g.font = '11px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'top';
+  ticks(L.xv, L.xAng).forEach(function (t) { var px = x0 + (t.i + 0.5) * cw;
+    g.fillText(t.lab, px, y0 + H + 4); g.fillRect(px - 0.5, y0 + H, 1, 3); });
+  g.fillText(L.xl, x0 + W / 2, y0 + H + 18);
+  g.textAlign = 'right'; g.textBaseline = 'middle';
+  ticks(L.yv, L.yAng).forEach(function (t) { var py = y0 + (L.ny - 1 - t.i + 0.5) * cw;
+    g.fillText(t.lab, x0 - 6, py); g.fillRect(x0 - 3, py - 0.5, 3, 1); });
+  g.save(); g.translate(12, y0 + H / 2); g.rotate(-PI / 2); g.textAlign = 'center'; g.fillText(L.yl, 0, 0); g.restore();
+  // selection
+  if (S.sel) {
+    var ij = cellOfSel(L);
+    if (ij) { g.strokeStyle = '#0d1b26'; g.lineWidth = 2.2; g.strokeRect(x0 + ij[0] * cw - 1, y0 + (L.ny - 1 - ij[1]) * cw - 1, cw + 2, cw + 2);
+      g.strokeStyle = '#ffffff'; g.lineWidth = 1; g.strokeRect(x0 + ij[0] * cw + 1, y0 + (L.ny - 1 - ij[1]) * cw + 1, cw - 2, cw - 2); }
+  }
+}
+/* Tick positions in cell units (i = node index; fractional where the angle falls between nodes). */
+function ticks(vals, ang) {
+  var out = [];
+  if (ang) {
+    var d = vals[1] - vals[0];
+    [-PI, -PI / 2, 0, PI / 2].forEach(function (v) { out.push({ i: (v - vals[0]) / d, lab: piLabel(v) }); });
+    return out;
+  }
+  var step = vals.length > 30 ? 8 : vals.length > 14 ? 4 : 2;
+  for (var i = 0; i < vals.length; i += step) out.push({ i: i, lab: vals[i].toFixed(1) });
+  return out;
+}
+function cellOfSel(L) {
+  var s = S.sel;
+  if (S.axis === 'R') return s.a === S.pos ? [s.k, s.l] : null;
+  if (S.axis === 'phi') return s.k === S.pos ? [s.l, s.a] : null;
+  return s.l === S.pos ? [s.k, s.a] : null;
+}
+function mapHit(ev) {
+  if (!MAP.cells) return null;
+  var r = ev.target.getBoundingClientRect(), M = MAP.cells, L = M.L;
+  var i = Math.floor((ev.clientX - r.left - M.x0) / M.cw), jr = Math.floor((ev.clientY - r.top - M.y0) / M.cw);
+  if (i < 0 || i >= L.nx || jr < 0 || jr >= L.ny) return null;
+  return L.at(i, L.ny - 1 - jr);
+}
+function legendMap() {
+  var el = document.getElementById('mapLegend'), h = [];
+  function sw(c, t) { h.push('<span><i style="background:' + c + '"></i>' + t + '</span>'); }
+  if (!S.data) { el.innerHTML = ''; return; }
+  if (S.set === 'L2' || S.set === 'L5') {
+    'abcedf'.split('').forEach(function (o) { sw(COL.out[o], o + ' · ' + OUTCOME_TEXT[o]); });
+    h.push('<span class="muted">hatched: a better level is tied</span>');
+  } else if (S.color === 'value') {
+    h.push('<span>margin ±V/δ <span class="bar-grad" style="background:linear-gradient(90deg,#8e2a1d,#f3d3cc 37%,#fbf3d6 50%,#cfe8df 63%,#155e4a)"></span> −4 … 0 … +4; IN above +1, OUT below −1</span>');
+  } else if (S.color === 'class') { sw(COL.IN, 'IN'); sw(COL.TIE, 'TIE'); sw(COL.OUT, 'OUT'); }
+  else if (S.color === 's1') { sw(COL.IN, 'IN'); sw(COL.TIE, 'TIE'); sw(COL.UNKNOWN, 'UNKNOWN (gap)'); sw(COL.OUT, 'OUT'); sw(COL.CONFLICT, 'CONFLICT');
+    if (!s1Arr(S.set, curTau())) h.push('<span class="muted">no Stage 1 labels at this τ</span>'); }
+  else { 'abcdef'.split('').forEach(function (o) { sw(COL.out[o], o); }); h.push('<span class="muted">dot: left the grid or simultaneous · library at τ = 6</span>');
+    if (!lib()) h.push('<span class="no">load LIB_' + S.data.grid + '_' + S.sec + '_' + engSet() + '.npz</span>'); }
+  sw(COL.OFF, 'outside Ω');
+  el.innerHTML = h.join('');
+}
+
+/* ------------------------------------------------------- engagement ----- */
+async function loadEngagement() {
+  S.eng = null; S.playing = false; syncPlay();
+  var L = lib();
+  if (!S.sel || !L) { drawEng(); return; }
+  var idx = flat(S.sel.a, S.sel.k, S.sel.l), e = L.at[idx];
+  if (e < 0) { drawEng(); return; }
+  var o0 = L.s.offsets[e], o1 = L.s.offsets[e + 1];
+  var poses = await readArray(L.lz, 'poses', 9 * o0, 9 * o1), alive = await readArray(L.lz, 'alive', o0, o1),
+      ft = await readArray(L.lz, 'frame_t', o0, o1);
+  var s = L.s, touch = [s.touch[2 * e], s.touch[2 * e + 1]], tt = [s.t_touch[2 * e], s.t_touch[2 * e + 1]];
+  var out = s.outcome[e], tEnd = s.t_end[e];
+  var deaths = { A1: null, A2: null, B: null };
+  [0, 1].forEach(function (k) { if ((touch[k] === 2 || touch[k] === 3) && tt[k] <= tEnd + 1e-6) deaths['A' + (k + 1)] = tt[k]; });
+  if ('abd'.indexOf(out) >= 0) deaths.B = tEnd;
+  S.eng = { set: engSet(), idx: idx, poses: poses, alive: alive, t: ft, n: ft.length, outcome: out, t_e: s.t_e[e], t_end: tEnd,
+            simul: !!s.simul[e], left: !!s.left_grid[e], deaths: deaths, touch: touch };
+  S.t = 0;
+  var tr = document.getElementById('engTime'); tr.disabled = false; tr.value = 0;
+  document.getElementById('engPlay').disabled = false;
+  drawEng(); renderReadout();
+}
+function frameAt(t) {          // interpolated poses (9) at time t
+  var E = S.eng, ts = E.t, j = 0;
+  if (t >= ts[E.n - 1]) j = E.n - 2; else { var lo = 0, hi = E.n - 1; while (hi - lo > 1) { var m = (lo + hi) >> 1; if (ts[m] <= t) lo = m; else hi = m; } j = lo; }
+  if (E.n < 2) return Array.prototype.slice.call(E.poses, 0, 9);
+  var w = Math.max(0, Math.min(1, (t - ts[j]) / Math.max(1e-12, ts[j + 1] - ts[j]))), p = [];
+  for (var c = 0; c < 9; c++) {
+    var a = E.poses[9 * j + c], b = E.poses[9 * (j + 1) + c];
+    p.push(c % 3 === 2 ? a + w * wrapA(b - a) : a + w * (b - a));
+  }
+  return p;
+}
+function aliveAt(who, t) { var d = S.eng.deaths[who]; return d === null || t < d; }
+function reducedPair(p, k) {    // pair k from poses: R, phi (attacker), psi (bandit)
+  var xa = p[3 * k], ya = p[3 * k + 1], ha = p[3 * k + 2], lam = Math.atan2(p[7] - ya, p[6] - xa);
+  return [Math.hypot(p[6] - xa, p[7] - ya), wrapA(ha - lam), wrapA(p[8] - lam - PI)];
+}
+function Rlo(asp) { return CONST.a + CONST.b * Math.cos(asp); }
+function Rhi(asp) { return CONST.Rbar0 - Math.abs(asp + Math.sin(asp)); }
+function inside(R, bore, asp) { return Math.abs(bore) <= CONST.beta && R >= Rlo(asp) && R <= Rhi(asp); }
+function drawEng() {
+  var c = document.getElementById('planCanvas'), z = sizeCanvas(c), g = z.g;
+  g.clearRect(0, 0, z.w, z.h);
+  var rc = document.getElementById('rangeCanvas'), zr = sizeCanvas(rc); zr.g.clearRect(0, 0, zr.w, zr.h);
+  if (!S.eng) {
+    var msg = !S.data ? 'Load the data files first.' : !S.sel ? 'Select a start on the slice.' :
+      !lib() ? 'Load LIB_' + S.data.grid + '_' + S.sec + '_' + engSet() + '.npz for this section and set.' :
+      'No engagement from this node (outside Ω).';
+    emptyCanvas(g, z, msg); document.getElementById('engLegend').innerHTML = ''; return;
+  }
+  var E = S.eng, t = S.t, p = frameAt(t);
+  // camera: all frames, in the chosen frame
+  var view = S.frame, all = [];
+  function toView(q, ref) {      // world point -> view coordinates
+    if (view === 'world') return q;
+    var rot = PI / 2 - ref[2], cs = Math.cos(rot), sn = Math.sin(rot), dx = q[0] - ref[0], dy = q[1] - ref[1];
+    return [cs * dx - sn * dy, sn * dx + cs * dy];
+  }
+  var refNow = [p[6], p[7], p[8]];
+  if (!E.cam || E.cam.view !== view) {
+    var lo = [Infinity, Infinity], hi = [-Infinity, -Infinity];
+    for (var j = 0; j < E.n; j++) {
+      var ref = [E.poses[9 * j + 6], E.poses[9 * j + 7], E.poses[9 * j + 8]];
+      for (var a = 0; a < 3; a++) { var q = toView([E.poses[9 * j + 3 * a], E.poses[9 * j + 3 * a + 1]], ref);
+        lo[0] = Math.min(lo[0], q[0]); lo[1] = Math.min(lo[1], q[1]); hi[0] = Math.max(hi[0], q[0]); hi[1] = Math.max(hi[1], q[1]); }
+    }
+    E.cam = { view: view, cx: (lo[0] + hi[0]) / 2, cy: (lo[1] + hi[1]) / 2, ext: Math.max(hi[0] - lo[0], hi[1] - lo[1], 6) + 3 };
+  }
+  var cam = E.cam, k = Math.min(z.w, z.h) / cam.ext, ox = z.w / 2, oy = z.h / 2;
+  function X(v) { return ox + (v[0] - cam.cx) * k; }
+  function Y(v) { return oy - (v[1] - cam.cy) * k; }
+  // grid
+  var st = cam.ext > 30 ? 5 : cam.ext > 12 ? 2 : 1;
+  g.strokeStyle = '#eef1f4'; g.lineWidth = 1; g.beginPath();
+  for (var gx = Math.floor((cam.cx - z.w / 2 / k) / st) * st; gx <= cam.cx + z.w / 2 / k; gx += st) { var sx = X([gx, 0]); g.moveTo(sx, 0); g.lineTo(sx, z.h); }
+  for (var gy = Math.floor((cam.cy - z.h / 2 / k) / st) * st; gy <= cam.cy + z.h / 2 / k; gy += st) { var sy = Y([0, gy]); g.moveTo(0, sy); g.lineTo(z.w, sy); }
+  g.stroke();
+  // envelopes
+  var who = [['A1', 0, COL.A1], ['A2', 1, COL.A2]];
+  who.forEach(function (w) {
+    if (!aliveAt(w[0], t) || !aliveAt('B', t)) return;
+    var r = reducedPair(p, w[1]);
+    sector(g, toView([p[3 * w[1]], p[3 * w[1] + 1]], refNow), headingView(p[3 * w[1] + 2], refNow), Rlo(r[2]), Rhi(r[2]), w[2], inside(r[0], r[1], r[2]), k, X, Y);
+    sector(g, toView([p[6], p[7]], refNow), headingView(p[8], refNow), Rlo(r[1]), Rhi(r[1]), COL.B, inside(r[0], r[2], r[1]), k, X, Y);
+  });
+  // trails
+  function trail(a, upto, width, alpha, col, deathT) {
+    g.strokeStyle = col; g.lineWidth = width; g.globalAlpha = alpha; g.lineJoin = 'round'; g.beginPath();
+    var started = false;
+    for (var j = 0; j < E.n; j++) {
+      if (E.t[j] > upto + 1e-9) break;
+      if (deathT !== null && E.t[j] > deathT + 1e-9) break;
+      var ref = [E.poses[9 * j + 6], E.poses[9 * j + 7], E.poses[9 * j + 8]];
+      var q = toView([E.poses[9 * j + 3 * a], E.poses[9 * j + 3 * a + 1]], view === 'world' ? null : ref);
+      if (!started) { g.moveTo(X(q), Y(q)); started = true; } else g.lineTo(X(q), Y(q));
+    }
+    g.stroke(); g.globalAlpha = 1;
+  }
+  var tl = E.t[E.n - 1];
+  [[0, COL.A1, 'A1'], [1, COL.A2, 'A2'], [2, COL.B, 'B']].forEach(function (w) {
+    if (view === 'bandit' && w[0] === 2) return;
+    trail(w[0], tl, 1.2, 0.22, w[1], E.deaths[w[2]]);
+    trail(w[0], t, 2.6, 1, w[1], E.deaths[w[2]]);
+  });
+  // aircraft
+  [[0, COL.A1, '1', 'A1'], [1, COL.A2, '2', 'A2'], [2, COL.B, 'B', 'B']].forEach(function (w) {
+    var dead = !aliveAt(w[3], t), q = p, tdeath = E.deaths[w[3]];
+    if (dead) q = frameAt(tdeath);                               // frozen where it was lost
+    var pos = toView([q[3 * w[0]], q[3 * w[0] + 1]], view === 'world' ? null : refNow), hd = headingView(q[3 * w[0] + 2], refNow);
+    if (dead) { cross(g, X(pos), Y(pos), w[1]); return; }
+    plane(g, X(pos), Y(pos), hd, w[1], w[2]);
+  });
+  // HUD
+  g.font = '600 12px ' + FONT; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillStyle = '#1d2e40';
+  var r1 = reducedPair(p, 0), r2 = reducedPair(p, 1);
+  g.fillText('t = ' + t.toFixed(2) + (t <= 6 ? '   2v1 phase' : '   continuation'), 8, 8);
+  g.font = '11px ' + FONT; g.fillStyle = '#526376';
+  g.fillText('R₁ ' + r1[0].toFixed(2) + '   R₂ ' + r2[0].toFixed(2), 8, 26);
+  if (t >= E.t_end - 1e-9) {
+    g.font = '650 13px ' + FONT; g.fillStyle = COL.out[E.outcome] || '#000';
+    g.fillText('outcome ' + E.outcome + ' · ' + OUTCOME_TEXT[E.outcome] + (E.simul ? ' (simultaneous)' : '') + (E.left ? ' (left the grid)' : ''), 8, 42);
+  }
+  drawRanges(zr);
+  document.getElementById('engLegend').innerHTML =
+    '<span><i style="background:' + COL.A1 + '"></i>attacker 1</span><span><i style="background:' + COL.A2 + '"></i>attacker 2</span>' +
+    '<span><i style="background:' + COL.B + '"></i>bandit</span><span class="muted">sectors: weapon envelopes (dark: target inside) · ✕ lost</span>';
+  document.getElementById('engTimeOut').textContent = 't = ' + t.toFixed(2) + ' / ' + E.t_end.toFixed(2);
+  document.getElementById('engTime').value = Math.round(1000 * t / Math.max(1e-9, E.t_end));
+}
+function headingView(h, ref) { return S.frame === 'world' ? h : h + PI / 2 - ref[2]; }
+function sector(g, pos, th, rlo, rhi, col, hot, k, X, Y) {
+  var px = X(pos), py = Y(pos), b = CONST.beta;
+  g.beginPath(); arcPts(g, px, py, rhi * k, th - b, th + b, true); arcPts(g, px, py, Math.max(0, rlo) * k, th + b, th - b, false); g.closePath();
+  g.globalAlpha = hot ? 0.28 : 0.07; g.fillStyle = col; g.fill();
+  g.globalAlpha = hot ? 0.9 : 0.4; g.strokeStyle = col; g.lineWidth = hot ? 1.6 : 1; g.stroke(); g.globalAlpha = 1;
+}
+function arcPts(g, cx, cy, rpx, a0, a1, move) {
+  var n = Math.max(6, Math.ceil(Math.abs(a1 - a0) / 0.08));
+  for (var i = 0; i <= n; i++) { var a = a0 + (a1 - a0) * i / n, x = cx + rpx * Math.cos(a), y = cy - rpx * Math.sin(a);
+    if (i === 0 && move) g.moveTo(x, y); else g.lineTo(x, y); }
+}
+function plane(g, cx, cy, th, col, label) {
+  var L = 12, pts = [[L, 0], [-0.7 * L, 0.48 * L], [-0.28 * L, 0], [-0.7 * L, -0.48 * L]], cs = Math.cos(th), sn = Math.sin(th);
+  g.beginPath();
+  pts.forEach(function (q, j) { var x = cx + q[0] * cs - q[1] * sn, y = cy - (q[0] * sn + q[1] * cs); if (j) g.lineTo(x, y); else g.moveTo(x, y); });
+  g.closePath(); g.fillStyle = col; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.2; g.stroke();
+  g.font = '700 11px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle';
+  var lx = cx - 17 * Math.cos(th), ly = cy + 17 * Math.sin(th);
+  g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,0.9)'; g.strokeText(label, lx, ly); g.fillStyle = '#17191c'; g.fillText(label, lx, ly);
+}
+function cross(g, x, y, col) { g.strokeStyle = col; g.lineWidth = 2.6; g.beginPath(); g.moveTo(x - 7, y - 7); g.lineTo(x + 7, y + 7); g.moveTo(x + 7, y - 7); g.lineTo(x - 7, y + 7); g.stroke(); }
+function drawRanges(z) {
+  var g = z.g, E = S.eng, padL = 34, padB = 18, padT = 6, tMax = Math.max(E.t_end, 1e-3), rMax = 0;
+  var R = [[], []];
+  for (var j = 0; j < E.n; j++) { var fr = Array.prototype.slice.call(E.poses, 9 * j, 9 * j + 9);
+    for (var k2 = 0; k2 < 2; k2++) { var r = reducedPair(fr, k2)[0]; R[k2].push(r); rMax = Math.max(rMax, r); } }
+  rMax = Math.max(4, Math.ceil(rMax));
+  var W = z.w - padL - 8, H = z.h - padB - padT;
+  function X(t) { return padL + W * t / tMax; } function Y(r) { return padT + H * (1 - r / rMax); }
+  g.strokeStyle = '#dce3e9'; g.strokeRect(padL, padT, W, H);
+  g.fillStyle = '#657587'; g.font = '10px ' + FONT; g.textAlign = 'right'; g.textBaseline = 'middle';
+  [0, rMax / 2, rMax].forEach(function (r) { g.fillText(r.toFixed(0), padL - 4, Y(r)); });
+  g.textAlign = 'center'; g.textBaseline = 'top';
+  for (var tt = 0; tt <= tMax + 1e-9; tt += tMax > 8 ? 2 : 1) g.fillText(tt.toFixed(0), X(tt), padT + H + 3);
+  g.save(); g.translate(9, padT + H / 2); g.rotate(-PI / 2); g.textAlign = 'center'; g.fillText('Rᵢ', 0, 0); g.restore();
+  if (tMax > 6) { g.strokeStyle = '#c3ccd4'; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(X(6), padT); g.lineTo(X(6), padT + H); g.stroke(); g.setLineDash([]); }
+  [[0, COL.A1, 'A1'], [1, COL.A2, 'A2']].forEach(function (w) {
+    var d = E.deaths[w[2]]; g.strokeStyle = w[1]; g.lineWidth = 1.6; g.beginPath();
+    for (var j = 0; j < E.n; j++) { if (d !== null && E.t[j] > d + 1e-9) break; if (j) g.lineTo(X(E.t[j]), Y(R[w[0]][j])); else g.moveTo(X(E.t[j]), Y(R[w[0]][j])); }
+    g.stroke();
+  });
+  g.strokeStyle = '#0d1b26'; g.lineWidth = 1; g.beginPath(); g.moveTo(X(S.t), padT); g.lineTo(X(S.t), padT + H); g.stroke();
+}
+function emptyCanvas(g, z, msg) {
+  g.fillStyle = '#f8fafb'; g.fillRect(0, 0, z.w, z.h); g.fillStyle = '#657587'; g.font = '12.5px ' + FONT;
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(msg, z.w / 2, z.h / 2);
+}
+/* playback */
+var lastTick = 0;
+function tick(ts) {
+  if (!S.playing || !S.eng) return;
+  var dt = lastTick ? (ts - lastTick) / 1000 : 0; lastTick = ts;
+  S.t = Math.min(S.eng.t_end, S.t + dt * +document.getElementById('engSpeed').value);
+  drawEng();
+  if (S.t >= S.eng.t_end) { S.playing = false; syncPlay(); return; }
+  requestAnimationFrame(tick);
+}
+function syncPlay() { var b = document.getElementById('engPlay'); b.textContent = S.playing ? 'Pause' : 'Play'; }
+function togglePlay() {
+  if (!S.eng) return;
+  if (!S.playing && S.t >= S.eng.t_end - 1e-9) S.t = 0;
+  S.playing = !S.playing; syncPlay(); lastTick = 0;
+  if (S.playing) requestAnimationFrame(tick);
+}
+
+/* ------------------------------------------------------------ readout --- */
+function chip(c, t) { return '<span class="chip" style="background:' + c + (c === COL.UNKNOWN || c === COL.TIE ? ';color:#1d2e40;border:1px solid #c8d0d6' : '') + '">' + t + '</span>'; }
+function deg(a) { return (a * 180 / PI).toFixed(1) + '°'; }
+function renderReadout() {
+  var el = document.getElementById('readout');
+  if (!S.data || !S.sel) { el.innerHTML = '<div class="empty-msg">Click a cell of the slice to select a start. Arrow keys move the selection; space plays the engagement.</div>'; return; }
+  var a = S.sel.a, k = S.sel.k, l = S.sel.l, idx = flat(a, k, l), x = nodeState(a, k, l), tau = curTau(), live = liveArr()[idx];
+  var h = [];
+  h.push('<dl class="kv"><dt>section</dt><dd>' + (S.sec === 'mirror' ? 'mirror, x = (y, Rf y)' : 'stacked, x = (y, y)') + '</dd>' +
+         '<dt>y = (R, φ, ψ)</dt><dd>(' + x[0].toFixed(3) + ', ' + deg(x[1]) + ', ' + deg(x[2]) + ')</dd>' +
+         '<dt>pair 2</dt><dd>(' + x[3].toFixed(3) + ', ' + deg(x[4]) + ', ' + deg(x[5]) + ')</dd>' +
+         '<dt>node</dt><dd>R row ' + a + ', φ index ' + k + ', ψ index ' + l + (live ? '' : ' · outside Ω') + '</dd>' +
+         '<dt>δ</dt><dd>' + S.data.delta.toFixed(4) + ' (one cell)</dd></dl>');
+  h.push('<div class="section-title">The six sets at τ = ' + tau + '</div>');
+  h.push('<table class="ro"><tr><th>set</th><th>margin</th><th>class</th><th>Stage 1</th><th>sim τ=6</th></tr>');
+  SETS.forEach(function (s) {
+    var arr = valueArr(s, tau), m = arr ? margin(s, arr[idx]) : NaN, cl = arr ? classOf(s, arr[idx]) : '–';
+    var s1 = s1Arr(s, tau), s1t = s1 ? S1CODE[s1[idx]] : null, L = S.libFiles[S.sec + '_' + s], e = L ? L.at[idx] : -1, sim = '';
+    if (e >= 0) { var o = L.s.outcome[e]; sim = chip(COL.out[o], o) + ' ' + (s.indexOf(o) >= 0 ? '<span class="ok">in</span>' : '<span class="no">out</span>'); }
+    h.push('<tr' + (s === engSet() ? ' class="cur"' : '') + '><td>{' + s.split('').join(',') + '}</td><td class="num">' + (isFinite(m) ? m.toFixed(2) : '–') +
+           '</td><td>' + (arr ? chip(COL[cl], cl) : '–') + '</td><td>' + (s1t && s1t !== 'OFF' ? chip(COL[s1t], s1t) : '<span class="muted">–</span>') + '</td><td>' + (sim || '<span class="muted">–</span>') + '</td></tr>');
+  });
+  h.push('</table>');
+  if (live) {
+    var l2 = levelAt('L2', idx, tau), l5 = levelAt('L5', idx, tau);
+    h.push('<div class="section-title">Team-guaranteed outcome at τ = ' + tau + '</div><dl class="kv">' +
+      (l2 ? '<dt>L₂ (a ≻ b ≻ c ≻ e ≻ d ≻ f)</dt><dd>' + chip(COL.out[l2.level], l2.level) + (l2.tie ? ' or better by a tie' : '') + '</dd>' : '') +
+      (l5 ? '<dt>L₅ (a ≻ c ≻ b ≻ e ≻ d ≻ f)</dt><dd>' + chip(COL.out[l5.level], l5.level) + (l5.tie ? ' or better by a tie' : '') + '</dd>' : '') + '</dl>');
+  }
+  if (S.eng) {
+    var E = S.eng;
+    h.push('<div class="section-title">Engagement, laws of {' + E.set.split('').join(',') + '}</div><dl class="kv">' +
+      '<dt>outcome</dt><dd>' + chip(COL.out[E.outcome], E.outcome) + ' ' + OUTCOME_TEXT[E.outcome] + '</dd>' +
+      '<dt>first event</dt><dd>' + (isFinite(E.t_e) ? 't = ' + E.t_e.toFixed(3) : 'none in the 2v1 phase') + '</dd>' +
+      '<dt>ends</dt><dd>t = ' + E.t_end.toFixed(3) + '</dd>' +
+      '<dt>lost</dt><dd>' + (['A1', 'A2', 'B'].filter(function (w) { return E.deaths[w] !== null; }).map(function (w) { return w + ' at ' + E.deaths[w].toFixed(2); }).join(', ') || 'nobody') + '</dd>' +
+      (E.simul || E.left ? '<dt>note</dt><dd>' + [E.simul ? 'simultaneous event' : '', E.left ? 'left the grid (R ≥ 12)' : ''].filter(Boolean).join('; ') + '</dd>' : '') + '</dl>');
+  }
+  el.innerHTML = h.join('');
+  document.getElementById('roSub').textContent = 'τ = ' + tau;
+}
+
+/* -------------------------------------------------------------- sync ---- */
+function status(msg) { document.getElementById('statusLine').innerHTML = msg; }
+function syncAll() {
+  var D = S.data;
+  document.getElementById('gridBadge').textContent = D ? D.grid : '';
+  var taus = tausOf(S.set), tr = document.getElementById('tauRange');
+  tr.max = Math.max(0, taus.length - 1);
+  if (S.tauIdx > taus.length - 1 || S.tauIdx < 0) S.tauIdx = Math.max(0, taus.indexOf(6) >= 0 ? taus.indexOf(6) : taus.length - 1);
+  tr.value = S.tauIdx; document.getElementById('tauOut').textContent = 'τ = ' + curTau();
+  var part = S.set === 'L2' || S.set === 'L5';
+  document.querySelectorAll('#colorSeg button').forEach(function (b) { b.disabled = part; b.classList.toggle('on', !part && b.dataset.c === S.color); });
+  if (D) {
+    var max = S.axis === 'R' ? D.nR - 1 : D.n - 1, sp = document.getElementById('slicePos');
+    sp.max = max; S.pos = Math.min(S.pos, max); sp.value = S.pos;
+    document.getElementById('sliceOut').textContent = S.axis === 'R' ? 'R = ' + D.R[S.pos].toFixed(3) :
+      (S.axis === 'phi' ? 'φ = ' : 'ψ = ') + deg(D.phi[S.pos]);
+    var nlib = Object.keys(S.libFiles).length;
+    status('<strong>' + D.grid + '</strong> · ' + D.nR + ' × ' + D.n + ' × ' + D.n + ' section nodes · δ = ' + D.delta.toFixed(4) +
+           ' · library ' + nlib + ' of 12 files' + (lib() ? '' : ' · <span class="no">no library for this section and set</span>'));
+  }
+  document.getElementById('mapTitle').textContent = (S.sec === 'mirror' ? 'Mirror formation' : 'Stacked attackers') + ' · ' +
+    (part ? 'partition ' + S.set.replace('L', 'L') : '{' + S.set.split('').join(',') + '}');
+  document.getElementById('mapSub').textContent = D ? (S.axis === 'R' ? '(φ, ψ) at fixed R' : S.axis === 'phi' ? '(ψ, R) at fixed φ' : '(φ, R) at fixed ψ') : '';
+  document.getElementById('fileList').textContent = S.files.length ? S.files.join('\n') : 'nothing yet';
+  document.getElementById('engSub').innerHTML = '6D laws of {' + engSet().split('').join(',') + '}, τ = 6, T<sub>c</sub> = 6';
+  legendMap(); drawMap(); renderReadout(); drawEng();
+}
+function selectNode(a, k, l) {
+  S.sel = { a: a, k: k, l: l };
+  var p = S.axis === 'R' ? a : S.axis === 'phi' ? k : l;          // the slice follows the selection
+  if (p !== S.pos) { S.pos = p; syncAll(); }
+  var x = nodeState(a, k, l);
+  document.getElementById('selLine').textContent = 'y = (' + x[0].toFixed(2) + ', ' + deg(x[1]) + ', ' + deg(x[2]) + ')';
+  drawMap(); renderReadout(); loadEngagement();
+}
+function moveSel(di, dj) {
+  if (!S.sel || !S.data) return;
+  var D = S.data, s = S.sel, n = D.n;
+  if (S.axis === 'R') selectNode(s.a, (s.k + di + n) % n, (s.l + dj + n) % n);
+  else if (S.axis === 'phi') selectNode(Math.max(0, Math.min(D.nR - 1, s.a + dj)), s.k, (s.l + di + n) % n);
+  else selectNode(Math.max(0, Math.min(D.nR - 1, s.a + dj)), (s.k + di + n) % n, s.l);
+}
+function exportPng() {
+  var cs = ['mapCanvas', 'planCanvas', 'rangeCanvas'].map(function (id) { return document.getElementById(id); });
+  var gap = 16, W = cs[0].width + Math.max(cs[1].width, cs[2].width) + 3 * gap, H = Math.max(cs[0].height, cs[1].height + cs[2].height + gap) + 2 * gap + 30;
+  var out = document.createElement('canvas'); out.width = W; out.height = H;
+  var g = out.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#183348'; g.font = '600 ' + Math.round(14 * (window.devicePixelRatio || 1)) + 'px ' + FONT;
+  g.fillText(document.getElementById('mapTitle').textContent + ' · τ = ' + curTau() + ' · ' + document.getElementById('selLine').textContent, gap, gap + 12);
+  g.drawImage(cs[0], gap, gap + 30); g.drawImage(cs[1], 2 * gap + cs[0].width, gap + 30); g.drawImage(cs[2], 2 * gap + cs[0].width, 2 * gap + 30 + cs[1].height);
+  var a = document.createElement('a'); a.download = 'layer2_' + S.sec + '_' + S.set + '_tau' + curTau() + '.png'; a.href = out.toDataURL('image/png'); a.click();
+}
+
+/* ------------------------------------------------------------- events --- */
+function bind() {
+  document.querySelectorAll('#tabs button').forEach(function (b) { b.onclick = function () {
+    S.sec = b.dataset.sec; document.querySelectorAll('#tabs button').forEach(function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); });
+    S.eng = null; syncAll(); if (S.sel) selectNode(S.sel.a, S.sel.k, S.sel.l); }; });
+  document.getElementById('setSel').value = S.set;
+  document.getElementById('setSel').onchange = function (e) {
+    var t = curTau(); S.set = e.target.value; var taus = tausOf(S.set); S.tauIdx = Math.max(0, taus.indexOf(t));
+    syncAll(); if (S.sel) loadEngagement(); };
+  document.querySelectorAll('#colorSeg button').forEach(function (b) { b.onclick = function () { S.color = b.dataset.c; syncAll(); }; });
+  document.querySelectorAll('#axisSeg button').forEach(function (b) { b.onclick = function () {
+    S.axis = b.dataset.a; document.querySelectorAll('#axisSeg button').forEach(function (x) { x.classList.toggle('on', x === b); });
+    if (S.sel) S.pos = S.axis === 'R' ? S.sel.a : S.axis === 'phi' ? S.sel.k : S.sel.l; syncAll(); }; });
+  document.querySelectorAll('#frameSeg button').forEach(function (b) { b.onclick = function () {
+    S.frame = b.dataset.f; document.querySelectorAll('#frameSeg button').forEach(function (x) { x.classList.toggle('on', x === b); }); drawEng(); }; });
+  document.getElementById('tauRange').oninput = function (e) { S.tauIdx = +e.target.value; syncAll(); };
+  document.getElementById('tauDown').onclick = function () { S.tauIdx = Math.max(0, S.tauIdx - 1); syncAll(); };
+  document.getElementById('tauUp').onclick = function () { S.tauIdx = Math.min(tausOf(S.set).length - 1, S.tauIdx + 1); syncAll(); };
+  document.getElementById('slicePos').oninput = function (e) { S.pos = +e.target.value; syncAll(); };
+  var mc = document.getElementById('mapCanvas'), tip = document.getElementById('tip');
+  mc.onclick = function (ev) { var h = mapHit(ev); if (h) selectNode(h[0], h[1], h[2]); mc.focus(); };
+  mc.onmousemove = function (ev) {
+    var h = mapHit(ev); if (!h || !S.data) { tip.style.display = 'none'; return; }
+    var idx = flat(h[0], h[1], h[2]), x = nodeState(h[0], h[1], h[2]), txt = 'R ' + x[0].toFixed(2) + '  φ ' + deg(x[1]) + '  ψ ' + deg(x[2]);
+    if (!liveArr()[idx]) txt += '  · outside Ω';
+    else if (S.set === 'L2' || S.set === 'L5') { var lv = levelAt(S.set, idx, curTau()); if (lv) txt += '  · ' + lv.level + (lv.tie ? ' (tie above)' : ''); }
+    else { var v = valueArr(S.set, curTau()); if (v) txt += '  · margin ' + margin(S.set, v[idx]).toFixed(2); }
+    tip.textContent = txt; tip.style.display = 'block'; tip.style.left = (ev.clientX + 14) + 'px'; tip.style.top = (ev.clientY + 12) + 'px';
+  };
+  mc.onmouseleave = function () { tip.style.display = 'none'; };
+  mc.onkeydown = function (ev) {
+    var m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[ev.key];
+    if (m) { moveSel(m[0], m[1]); ev.preventDefault(); }
+  };
+  document.getElementById('engPlay').onclick = togglePlay;
+  document.getElementById('engTime').oninput = function (e) { if (!S.eng) return; S.playing = false; syncPlay(); S.t = S.eng.t_end * e.target.value / 1000; drawEng(); };
+  document.getElementById('btnLoad').onclick = function () { document.getElementById('fileInput').click(); };
+  document.getElementById('btnFolder').onclick = function () { document.getElementById('folderInput').click(); };
+  document.getElementById('fileInput').onchange = function (e) { addFiles(e.target.files); e.target.value = ''; };
+  document.getElementById('folderInput').onchange = function (e) { addFiles(e.target.files); e.target.value = ''; };
+  document.getElementById('btnData').onclick = function () { toggleDrawer('dataDrawer'); };
+  document.getElementById('btnHelp').onclick = function () { toggleDrawer('helpDrawer'); };
+  document.getElementById('btnPng').onclick = exportPng;
+  document.querySelectorAll('[data-close]').forEach(function (b) { b.onclick = function () { toggleDrawer(b.dataset.close, false); }; });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape') { toggleDrawer('dataDrawer', false); toggleDrawer('helpDrawer', false); }
+    if (ev.key === ' ' && ev.target.tagName !== 'INPUT' && ev.target.tagName !== 'SELECT' && ev.target.tagName !== 'BUTTON') { togglePlay(); ev.preventDefault(); }
+    if (ev.key === 'PageUp' || ev.key === 'PageDown') { var sp = document.getElementById('slicePos'); S.pos = Math.max(0, Math.min(+sp.max, S.pos + (ev.key === 'PageUp' ? 1 : -1))); syncAll(); ev.preventDefault(); }
+  });
+  ['dragenter', 'dragover'].forEach(function (t) { document.addEventListener(t, function (e) { e.preventDefault(); document.body.classList.add('filedrag'); }); });
+  ['dragleave', 'drop'].forEach(function (t) { document.addEventListener(t, function (e) { e.preventDefault(); document.body.classList.remove('filedrag'); }); });
+  document.addEventListener('drop', function (e) { if (e.dataTransfer && e.dataTransfer.files.length) addFiles(e.dataTransfer.files); });
+  window.addEventListener('resize', function () { drawMap(); drawEng(); });
+}
+function toggleDrawer(id, on) { var d = document.getElementById(id); d.hidden = on === undefined ? !d.hidden : !on; }
+
+bind(); syncAll(); autoLoad();
+window.L2X = { S: S, addFiles: addFiles, selectNode: selectNode, lazyNpz: lazyNpz, readArray: readArray, frameAt: frameAt, reducedPair: reducedPair };
+</script>
+</body>
+</html>
